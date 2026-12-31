@@ -127,7 +127,8 @@ export function resolveFfiFile(opts) {
   const resolved = {
     ...ffi,
     libraries: [libraryPath],
-    system_libraries: [...new Set([...(ffi.system_libraries || []), ...platform.systemLibraries])],
+    // Template system_libraries target Linux; the platform package is authoritative.
+    system_libraries: platform.systemLibraries,
   };
   const generatedPath = path.join(outDir, "ffi.json");
   fs.mkdirSync(outDir, { recursive: true });
