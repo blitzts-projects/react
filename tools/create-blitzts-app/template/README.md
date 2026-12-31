@@ -1,6 +1,6 @@
 # __PROJECT_NAME__
 
-由 `npm create @blitzts/vite` 生成的初始项目：**日常用标准 __BUNDLER__ 语法在浏览器开发，最终以 scriptc 原生编译，全程零 JS 产物**。
+由 `npm create @blitzts/app` 生成的初始项目：**日常用标准 __BUNDLER__ 语法在浏览器开发，最终以 scriptc 原生编译，全程零 JS 产物**。
 
 ## 已预配置
 

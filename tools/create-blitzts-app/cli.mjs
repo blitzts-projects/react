@@ -2,13 +2,13 @@
 /**
  * Scaffold a Vite or Rsbuild starter project preconfigured for zero-JS native TS builds.
  *
- * Usage (after publishing as @blitzts/create-vite):
- *   npm create @blitzts/vite@latest my-app
- *   npm create @blitzts/vite@latest my-app -- --bundler rsbuild --template vanilla
+ * Usage (after publishing as @blitzts/create-app):
+ *   npm create @blitzts/app@latest my-app
+ *   npm create @blitzts/app@latest my-app -- --bundler rsbuild --template vanilla
  *
  * In-repo usage:
- *   node tools/create-blitzts-vite/cli.mjs my-app
- *   node tools/create-blitzts-vite/cli.mjs /tmp/my-app --bundler rsbuild \
+ *   node tools/create-blitzts-app/cli.mjs my-app
+ *   node tools/create-blitzts-app/cli.mjs /tmp/my-app --bundler rsbuild \
  *     --codemod tools/vite-native-codemod/cli.mjs --install
  */
 import fs from "node:fs";
@@ -264,7 +264,7 @@ export function createProject(opts) {
 }
 
 function help() {
-  console.log(`Usage: npm create @blitzts/vite@latest [dir] [options]
+  console.log(`Usage: npm create @blitzts/app@latest [dir] [options]
 
 Options:
   --bundler vite|rsbuild      Browser dev bundler (default: vite)

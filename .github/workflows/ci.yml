@@ -60,7 +60,7 @@ jobs:
             examples/vite-native/.native/app.css.ts \
             examples/vite-native/.native/index.html.ts \
             tools/vite-native-codemod/fixtures/native-stubs.d.ts
-      - name: Verify create-blitzts-vite starter templates (vite + rsbuild, zero JS)
+      - name: Verify create-blitzts-app starter templates (vite + rsbuild, zero JS)
         run: |
           for bundler in vite rsbuild; do
             for template in react vanilla; do

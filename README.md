@@ -12,7 +12,7 @@
 | `tools/flow-to-ts/` | 自研 Flow→TS 转换器（`hermes-parser` AST + `@babel/generator`），含 `__DEV__` 分支消除 |
 | `tools/publish/cli.mjs` | 双包 `@blitzts/react` / `@blitzts/react-dom` 原生 TS 发布 CLI：Flow→TS、`.ts` 入口重写、严格校验、`npm publish` |
 | `tools/vite-native-codemod/` | Vite 配置驱动的 TS 7.1 原生构建器：复用 Vite 配置，TS/TSX→TS（保留 JSX），零 JS 产物 |
-| `tools/create-blitzts-vite/` | `@blitzts/create-vite` 脚手架：创建已配好 tsconfig / Vite / CSS / CI 的初始项目 |
+| `tools/create-blitzts-app/` | `@blitzts/create-app` 脚手架：创建已配好 tsconfig / Vite / Rsbuild / CSS / CI 的初始项目 |
 | `dist/npm/react/`、`dist/npm/react-dom/` | 发布 CLI 生成的两个可发布 npm 包目录（**gitignored**） |
 | `generated/` | 工具输出：513 个 `.ts` 文件，0 转换失败，类型完整恢复，0 `any`，0 `__DEV__` |
 | `src/` | 在 `generated/` 基础上应用 scriptc 静态修补：官方 bundler fork 别名解析、2 处循环导入打破 |
@@ -108,14 +108,14 @@ grep -rn "__DEV__" generated/ src/ runtime/ examples/ | wc -l
 
 ## Vite / Rsbuild 语法初始项目脚手架
 
-`tools/create-blitzts-vite`（`@blitzts/create-vite`）按 `npm create vite` 的用法创建初始项目，源码为标准 Vite 或 Rsbuild 语法，且已预配置好浏览器开发与 native 构建两套 tsconfig、构建配置、CSS/CSS Modules、HTML 模板、`.env`、`native-stubs.d.ts`、CI：
+`tools/create-blitzts-app`（`@blitzts/create-app`）按 `npm create vite` 的用法创建初始项目，源码为标准 Vite 或 Rsbuild 语法，且已预配置好浏览器开发与 native 构建两套 tsconfig、构建配置、CSS/CSS Modules、HTML 模板、`.env`、`native-stubs.d.ts`、CI：
 
 ```bash
 # 仓库内直接创建（--codemod 指向本地工具链）
-node tools/create-blitzts-vite/cli.mjs my-app \
+node tools/create-blitzts-app/cli.mjs my-app \
   --codemod tools/vite-native-codemod/cli.mjs
 # Rsbuild 项目
-node tools/create-blitzts-vite/cli.mjs my-rsbuild-app \
+node tools/create-blitzts-app/cli.mjs my-rsbuild-app \
   --bundler rsbuild --codemod tools/vite-native-codemod/cli.mjs
 # 或等价入口
 node tools/vite-native-codemod/cli.mjs --create my-app \
@@ -123,7 +123,7 @@ node tools/vite-native-codemod/cli.mjs --create my-app \
   --codemod tools/vite-native-codemod/cli.mjs
 
 # 发布后与 Vite 同款命令
-npm create @blitzts/vite@latest my-app -- --bundler rsbuild --template react
+npm create @blitzts/app@latest my-app -- --bundler rsbuild --template react
 ```
 
 生成项目自带脚本：

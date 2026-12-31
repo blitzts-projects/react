@@ -29,7 +29,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { transformSource } from "./transform.mjs";
 import { runNativeBuild } from "./build.mjs";
-import { parseArgs as parseScaffoldArgs, createProject } from "../create-blitzts-vite/cli.mjs";
+import { parseArgs as parseScaffoldArgs, createProject } from "../create-blitzts-app/cli.mjs";
 
 function parseDefineValue(value) {
   const eq = value.indexOf("=");
@@ -176,7 +176,7 @@ function parseBuildArgs(argv) {
 
 async function main() {
   if (process.argv.includes("--create")) {
-    const argv = ["node", "create-blitzts-vite"];
+    const argv = ["node", "create-blitzts-app"];
     for (let i = 2; i < process.argv.length; i++) {
       if (process.argv[i] === "--create") {
         if (i + 1 >= process.argv.length) throw new Error("Missing value for --create <dir>");
