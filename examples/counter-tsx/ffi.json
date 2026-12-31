@@ -587,6 +587,35 @@
       "returns": "bool"
     },
     {
+      "name": "blitzNodeLayoutMetrics",
+      "symbol": "blitz_node_layout_metrics",
+      "params": [
+        "u32",
+        "mutable-bytes"
+      ],
+      "returns": "bool"
+    },
+    {
+      "name": "blitzNodeScrollTo",
+      "symbol": "blitz_node_scroll_to",
+      "params": [
+        "u32",
+        "f64",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzNodeScrollIntoView",
+      "symbol": "blitz_node_scroll_into_view",
+      "params": [
+        "u32",
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
       "name": "blitzNodeIsElement",
       "symbol": "blitz_node_is_element",
       "params": [
