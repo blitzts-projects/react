@@ -1,0 +1,9 @@
+body {
+  margin: 0;
+  background: #f8fafc;
+  font-family: system-ui, sans-serif;
+}
+
+#root > div {
+  max-width: 480px;
+}

@@ -1,0 +1,17 @@
+{
+  "name": "@blitzts/create-vite",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Scaffold a Vite-syntax starter project preconfigured for zero-JS native TS builds",
+  "bin": {
+    "create-blitzts-vite": "./cli.mjs"
+  },
+  "files": [
+    "cli.mjs",
+    "template"
+  ],
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "__PROJECT_NAME__",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Vite-syntax app with zero-JS native TS build for scriptc + Blitz",
+  "scripts": {
+    "dev": "vite",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "native:check": "__CODEMOD_CLI__ --build --config vite.config.ts --out-dir .native --dry-run __JSX_RUNTIME_FLAG__ && tsc --noEmit -p tsconfig.native.json",
+    "native:build": "__CODEMOD_CLI__ --build --config vite.config.ts --out-dir .native --ffi __FFI_PATH__ --binary-out dist/app __JSX_RUNTIME_FLAG__"
+  },
+  "devDependencies": {
+    "@blitzts/dom": "^0.1.1",
+    "@types/node": "^22.15.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6"
+  }
+}

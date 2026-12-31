@@ -11,6 +11,8 @@
 | `vendor/facebook-react/packages/` | 官方 Flow 源码副本（**gitignored**，由发布 CLI 自动拉取；仅用 `react`、`react-dom` 及运行时依赖包） |
 | `tools/flow-to-ts/` | 自研 Flow→TS 转换器（`hermes-parser` AST + `@babel/generator`），含 `__DEV__` 分支消除 |
 | `tools/publish/cli.mjs` | 双包 `@blitzts/react` / `@blitzts/react-dom` 原生 TS 发布 CLI：Flow→TS、`.ts` 入口重写、严格校验、`npm publish` |
+| `tools/vite-native-codemod/` | Vite 配置驱动的 TS 7.1 原生构建器：复用 Vite 配置，TS/TSX→TS（保留 JSX），零 JS 产物 |
+| `tools/create-blitzts-vite/` | `@blitzts/create-vite` 脚手架：创建已配好 tsconfig / Vite / CSS / CI 的初始项目 |
 | `dist/npm/react/`、`dist/npm/react-dom/` | 发布 CLI 生成的两个可发布 npm 包目录（**gitignored**） |
 | `generated/` | 工具输出：513 个 `.ts` 文件，0 转换失败，类型完整恢复，0 `any`，0 `__DEV__` |
 | `src/` | 在 `generated/` 基础上应用 scriptc 静态修补：官方 bundler fork 别名解析、2 处循环导入打破 |
@@ -103,3 +105,30 @@ $SC build examples/counter.ts --ffi vendor/blitz-scriptc/ffi.json -o /tmp/react-
 grep -rnE "(: any\b|<any>|as any\b|Array<any>|any\[\])" generated/ src/ runtime/ examples/ || echo "0 any"
 grep -rn "__DEV__" generated/ src/ runtime/ examples/ | wc -l
 ```
+
+## Vite 语法初始项目脚手架
+
+`tools/create-blitzts-vite`（`@blitzts/create-vite`）按 `npm create vite` 的用法创建初始项目，源码为标准 Vite 语法，且已预配置好浏览器开发与 native 构建两套 tsconfig、Vite 配置、CSS/CSS Modules、HTML 模板、`.env`、`native-stubs.d.ts`、CI：
+
+```bash
+# 仓库内直接创建（--codemod 指向本地工具链）
+node tools/create-blitzts-vite/cli.mjs my-app \
+  --codemod tools/vite-native-codemod/cli.mjs
+# 或等价入口
+node tools/vite-native-codemod/cli.mjs --create my-app \
+  --codemod tools/vite-native-codemod/cli.mjs
+
+# 发布后与 Vite 同款命令
+npm create @blitzts/vite@latest my-app -- --template react|vanilla
+```
+
+生成项目自带脚本：
+
+| 脚本 | 行为 |
+|---|---|
+| `npm run dev` | 标准 Vite 浏览器开发（`index.html` → `src/browser.tsx` 渲染 `App`） |
+| `npm run typecheck` | 浏览器侧严格 TS（`tsconfig.json`，`jsx: react-jsx` + `vite/client`） |
+| `npm run native:check` | 复用 `vite.config.ts` 生成 `.native/*.ts(x)` + `APP_CSS` / `APP_HTML`，严格 TS 校验，**零 JS 产物** |
+| `npm run native:build` | 在 `native:check` 基础上调用 `scriptc coverage` + `scriptc build --ffi` |
+
+native 入口为 `vite.config.ts` 的 `build.rollupOptions.input`（`src/main.tsx`），浏览器入口由 `index.html` 的 `<script type="module" src="/src/browser.tsx">` 指定；两者不互相污染，native 构建全程不调用 `vite build` / Rollup。

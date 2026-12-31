@@ -1,0 +1,233 @@
+#!/usr/bin/env node
+/**
+ * Scaffold a Vite-syntax starter project preconfigured for zero-JS native TS builds.
+ *
+ * Usage (after publishing as @blitzts/create-vite):
+ *   npm create @blitzts/vite@latest my-app
+ *   npm create @blitzts/vite@latest my-app -- --template vanilla
+ *
+ * In-repo usage:
+ *   node tools/create-blitzts-vite/cli.mjs my-app
+ *   node tools/create-blitzts-vite/cli.mjs /tmp/my-app \
+ *     --codemod tools/vite-native-codemod/cli.mjs --install
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const TEMPLATE_DIR = path.join(HERE, "template");
+const TEMPLATES = new Set(["react", "vanilla"]);
+
+export function parseArgs(argv) {
+  const opts = {
+    dir: "",
+    template: "react",
+    name: "",
+    codemod: "",
+    ffi: "",
+    force: false,
+    dryRun: false,
+    install: false,
+    help: false,
+  };
+  for (let i = 2; i < argv.length; i++) {
+    const raw = argv[i];
+    if (raw === "--help" || raw === "-h") {
+      opts.help = true;
+      continue;
+    }
+    if (raw === "--force") {
+      opts.force = true;
+      continue;
+    }
+    if (raw === "--dry-run") {
+      opts.dryRun = true;
+      continue;
+    }
+    if (raw === "--install") {
+      opts.install = true;
+      continue;
+    }
+    if (!raw.startsWith("--")) {
+      if (opts.dir) throw new Error(`Unexpected argument: ${raw}`);
+      opts.dir = raw;
+      continue;
+    }
+    const key = raw.slice(2);
+    if (i + 1 >= argv.length) throw new Error(`Missing value for --${key}`);
+    const value = argv[++i];
+    if (key === "template") opts.template = value;
+    else if (key === "name") opts.name = value;
+    else if (key === "codemod") opts.codemod = value;
+    else if (key === "ffi") opts.ffi = value;
+    else throw new Error(`Unknown option: --${key}`);
+  }
+  if (!TEMPLATES.has(opts.template)) {
+    throw new Error(`Unknown template '${opts.template}' (expected: ${[...TEMPLATES].join(", ")})`);
+  }
+  return opts;
+}
+
+function toPackageName(dir) {
+  const base = path.basename(path.resolve(dir))
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, "-")
+    .replace(/^[-._]+|[-._]+$/g, "");
+  return base || "blitzts-app";
+}
+
+function isNonEmpty(dir) {
+  return fs.existsSync(dir) && fs.statSync(dir).isDirectory() && fs.readdirSync(dir).length > 0;
+}
+
+function toPosix(p) {
+  return p.split(path.sep).join("/");
+}
+
+function resolveCodemodScript(opts, targetDir) {
+  const raw = opts.codemod || "node_modules/@blitzts/vite-native-codemod/cli.mjs";
+  const abs = path.resolve(process.cwd(), raw);
+  if (fs.existsSync(abs) && fs.statSync(abs).isFile()) {
+    const rel = toPosix(path.relative(targetDir, abs));
+    return rel.startsWith(".") ? rel : "./" + rel;
+  }
+  return toPosix(raw);
+}
+
+function collectTemplateFiles(dir, prefix = "") {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) {
+      if (TEMPLATES.has(entry.name) && prefix === "") continue;
+      out.push(...collectTemplateFiles(path.join(dir, entry.name), rel));
+    } else {
+      out.push(rel);
+    }
+  }
+  return out;
+}
+
+const REACT_DEV_DEPS = {
+  "@blitzts/react": "^19.3.7",
+  "@blitzts/react-dom": "^19.3.7",
+  "@types/react": "^19.3.0",
+  "@types/react-dom": "^19.3.0",
+  "@vitejs/plugin-react": "^6.4.0",
+  react: "^19.3.0",
+  "react-dom": "^19.3.0",
+};
+
+function renderFile(content, vars, rel) {
+  let text = content;
+  for (const [key, value] of Object.entries(vars)) {
+    text = text.replaceAll(key, value);
+  }
+  text = text.replace(/ +&&/g, " &&");
+  if (rel === "package.json") {
+    const pkg = JSON.parse(text);
+    if (vars.__TEMPLATE__ === "react") {
+      pkg.devDependencies = { ...pkg.devDependencies, ...REACT_DEV_DEPS };
+    }
+    pkg.devDependencies = Object.fromEntries(
+      Object.entries(pkg.devDependencies).sort(([a], [b]) => a.localeCompare(b)),
+    );
+    return JSON.stringify(pkg, null, 2) + "\n";
+  }
+  return text;
+}
+
+/**
+ * @param {object} opts
+ * @param {string} opts.dir Target project directory.
+ * @param {string} [opts.template] 'react' (default) or 'vanilla'.
+ * @param {string} [opts.name] npm package name (defaults to directory basename).
+ * @param {string} [opts.codemod] Path to vite-native-codemod/cli.mjs.
+ * @param {string} [opts.ffi] FFI json path used by native:build.
+ * @param {boolean} [opts.force] Allow writing into a non-empty directory.
+ * @param {boolean} [opts.dryRun] Print file list without writing.
+ * @param {boolean} [opts.install] Run npm install after scaffolding.
+ */
+export function createProject(opts) {
+  const targetDir = path.resolve(opts.dir);
+  if (isNonEmpty(targetDir) && !opts.force) {
+    throw new Error(`Target directory '${targetDir}' is not empty (use --force to add files)`);
+  }
+  const template = opts.template || "react";
+  const name = opts.name || toPackageName(targetDir);
+  const codemodScript = resolveCodemodScript(opts, targetDir);
+  const codemodCli = codemodScript.includes(" ") ? `node "${codemodScript}"` : `node ${codemodScript}`;
+  const isReact = template === "react";
+  const entryExt = isReact ? "tsx" : "ts";
+  const vars = {
+    __PROJECT_NAME__: name,
+    __TEMPLATE__: template,
+    __CODEMOD_CLI__: codemodCli,
+    __FFI_PATH__: opts.ffi || "node_modules/@blitzts/dom/ffi.json",
+    __JSX_RUNTIME_FLAG__: isReact ? "--jsx-runtime-import @blitzts/react" : "",
+    __VITE_JSX__: isReact ? "react-jsx" : "preserve",
+    __VITE_PLUGIN_IMPORT__: isReact ? 'import react from "@vitejs/plugin-react";' : "",
+    __VITE_PLUGINS__: isReact ? "plugins: [react()]," : "",
+    __NATIVE_ENTRY__: `src/main.${entryExt}`,
+    __BROWSER_ENTRY__: `src/browser.${entryExt}`,
+    __ENTRY_EXT__: entryExt,
+  };
+
+  const shared = collectTemplateFiles(TEMPLATE_DIR).map((rel) => ({ srcRel: rel, destRel: rel }));
+  const specific = collectTemplateFiles(path.join(TEMPLATE_DIR, template)).map((rel) => ({ srcRel: `${template}/${rel}`, destRel: rel }));
+  const files = [...shared, ...specific].sort((a, b) => a.destRel.localeCompare(b.destRel));
+
+  if (!opts.dryRun) fs.mkdirSync(targetDir, { recursive: true });
+  for (const { srcRel, destRel } of files) {
+    const source = fs.readFileSync(path.join(TEMPLATE_DIR, srcRel), "utf8");
+    const content = renderFile(source, vars, destRel);
+    const dest = path.join(targetDir, destRel);
+    console.log(`${opts.dryRun ? "[dry-run] " : ""}${toPosix(path.relative(process.cwd(), dest) || name)}`);
+    if (!opts.dryRun) {
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, content);
+    }
+  }
+
+  if (opts.install && !opts.dryRun) {
+    const res = spawnSync("npm", ["install", "--no-audit", "--no-fund"], { cwd: targetDir, stdio: "inherit" });
+    if (res.error) throw new Error(`npm install failed: ${res.error.message}`);
+    if (res.status !== 0) throw new Error(`npm install exited with ${res.status}`);
+  }
+  if (!opts.dryRun) {
+    console.log(`\nCreated ${name} (${template}) in ${targetDir}`);
+    console.log(`  cd ${toPosix(path.relative(process.cwd(), targetDir) || name)}`);
+    if (!opts.install) console.log("  npm install");
+    console.log("  npm run dev          # browser Vite development");
+    console.log("  npm run native:check # zero-JS native TS generation + strict typecheck");
+  }
+  return { targetDir, name, template, files: files.map((f) => f.destRel) };
+}
+
+function help() {
+  console.log(`Usage: npm create @blitzts/vite@latest [dir] [options]
+
+Options:
+  --template react|vanilla   Starter template (default: react)
+  --name <pkg>               npm package name (default: directory basename)
+  --codemod <path>           Path to vite-native-codemod/cli.mjs
+  --ffi <path>               FFI json for native:build (default: node_modules/@blitzts/dom/ffi.json)
+  --force                    Add files into a non-empty directory
+  --install                  Run npm install after scaffolding
+  --dry-run                  Print the file list without writing
+  -h, --help                 Show this help
+`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  try {
+    const opts = parseArgs(process.argv);
+    if (opts.help) help();
+    else createProject({ ...opts, dir: opts.dir || "blitzts-app" });
+  } catch (err) {
+    console.error(`create error: ${err.message}`);
+    process.exitCode = 1;
+  }
+}

@@ -7,6 +7,9 @@
  *     --config vite.config.ts --out-dir .native \
  *     --ffi ../core/blitz-capi/examples/scriptc-app/ffi.json --dry-run
  *
+ * Scaffold a Vite-syntax starter project (preconfigured tsconfig, Vite config, CSS, CI):
+ *   node tools/vite-native-codemod/cli.mjs --create my-app --codemod tools/vite-native-codemod/cli.mjs
+ *
  * Single-file codemod:
  *   node tools/vite-native-codemod/cli.mjs --in examples/counter.tsx \
  *     --jsx-runtime-import ../runtime/react.ts \
@@ -26,6 +29,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { transformSource } from "./transform.mjs";
 import { runNativeBuild } from "./build.mjs";
+import { parseArgs as parseScaffoldArgs, createProject } from "../create-blitzts-vite/cli.mjs";
 
 function parseDefineValue(value) {
   const eq = value.indexOf("=");
@@ -169,6 +173,19 @@ function parseBuildArgs(argv) {
 }
 
 async function main() {
+  if (process.argv.includes("--create")) {
+    const argv = ["node", "create-blitzts-vite"];
+    for (let i = 2; i < process.argv.length; i++) {
+      if (process.argv[i] === "--create") {
+        if (i + 1 >= process.argv.length) throw new Error("Missing value for --create <dir>");
+        argv.push(process.argv[++i]);
+      } else {
+        argv.push(process.argv[i]);
+      }
+    }
+    createProject(parseScaffoldArgs(argv));
+    return;
+  }
   if (process.argv.includes("--build")) {
     const args = parseBuildArgs(process.argv);
     await runNativeBuild(args);
