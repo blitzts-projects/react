@@ -1,9 +1,5 @@
-import DefaultPrepareStackTrace from "shared/DefaultPrepareStackTrace";
 export function formatOwnerStack(error: Error): string {
-  const prevPrepareStackTrace = Error.prepareStackTrace;
-  Error.prepareStackTrace = DefaultPrepareStackTrace;
   let stack = error.stack;
-  Error.prepareStackTrace = prevPrepareStackTrace;
   if (stack!.startsWith("Error: react-stack-top-frame\n")) {
     stack = stack!.slice(29);
   }

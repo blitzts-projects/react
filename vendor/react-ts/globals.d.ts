@@ -13,10 +13,6 @@ interface Console {
   timeStamp(label: string, start?: number, duration?: number, track?: string, group?: string, color?: string): void;
 }
 
-interface ErrorConstructor {
-  prepareStackTrace?: unknown;
-}
-
 declare module "react-server/src/ReactFlightLedgers" {
   export type Ledger<T> = { kind: unknown; entries: Array<T>; totals: unknown };
   export type LedgerKind = unknown;

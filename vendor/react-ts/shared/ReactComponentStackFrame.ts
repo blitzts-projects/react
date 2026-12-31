@@ -1,6 +1,5 @@
 import { disableLogs, reenableLogs } from "shared/ConsolePatchingDev";
 import ReactSharedInternals from "shared/ReactSharedInternals";
-import DefaultPrepareStackTrace from "shared/DefaultPrepareStackTrace";
 import { formatOwnerStack } from "./ReactOwnerStackFrames";
 let prefix: string | undefined;
 let suffix: string;
@@ -36,8 +35,6 @@ export function describeNativeComponentFrame(fn: Function, construct: boolean): 
   }
   
   reentry = true;
-  const previousPrepareStackTrace = Error.prepareStackTrace;
-  Error.prepareStackTrace = DefaultPrepareStackTrace;
   let previousDispatcher: unknown = null;
   
   try {
@@ -148,8 +145,6 @@ export function describeNativeComponentFrame(fn: Function, construct: boolean): 
     }
   } finally {
     reentry = false;
-    
-    Error.prepareStackTrace = previousPrepareStackTrace;
   }
   const name = fn ? (fn as unknown as Record<string | symbol, unknown>).displayName || fn.name : "";
   const syntheticFrame = name ? describeBuiltInComponentFrame((name as string)) : "";

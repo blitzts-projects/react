@@ -276,7 +276,9 @@ export async function runNativeBuild(opts = {}) {
   const dryRun = Boolean(opts.dryRun);
   let status = 0;
   if (!opts.skipCoverage) {
-    status = runCommand(scriptc, ["coverage", entryOut, "--fail-on=blockers", "--print=diagnostics"], sourceRoot, dryRun);
+    const coverageArgs = ["coverage", entryOut, "--fail-on=blockers", "--print=diagnostics"];
+    if (opts.ffi) coverageArgs.push("--ffi", path.resolve(opts.ffi));
+    status = runCommand(scriptc, coverageArgs, sourceRoot, dryRun);
     if (status !== 0) throw new Error(`scriptc coverage failed (exit ${status})`);
   }
   if (opts.ffi) {

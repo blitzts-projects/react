@@ -101,7 +101,7 @@ function buildGlobals() {
     .replaceAll("__DEV__", "DEV_FLAG")
     .replace("[key: symbol]: DynamicValue", "")
     + "\n" +
-    "\ndeclare global {\n  interface Console {\n    timeStamp(label: string, start?: number, duration?: number, track?: string, group?: string, color?: string): void;\n  }\n  interface ErrorConstructor {\n    prepareStackTrace?: unknown;\n  }\n}\n" +
+    "\ndeclare global {\n  interface Console {\n    timeStamp(label: string, start?: number, duration?: number, track?: string, group?: string, color?: string): void;\n  }\n}\n" +
     "export const setImmediate: (cb: () => void) => number = (cb) => setTimeout(cb, 0) as unknown as number;\n";
 }
 
