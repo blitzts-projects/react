@@ -44,7 +44,7 @@ const EXCLUDE_RE = [
 const IMPORT_RE = /(\bfrom\s*|\bimport\s*|\bimport\s*\()(["'])([^"']+)\2/g;
 
 function parseArgs(argv) {
-  const args = { scope: "@blitzts", version: "19.3.10", tag: "latest", registry: "", access: "public", publish: false, pack: false, yes: false };
+  const args = { scope: "@blitzts", version: "19.3.11", tag: "latest", registry: "", access: "public", publish: false, pack: false, yes: false };
   const flags = new Set(["publish", "pack", "yes"]);
   for (let i = 2; i < argv.length; i++) {
     const raw = argv[i];
@@ -478,23 +478,6 @@ function rewriteForStaticLayout(code, rel) {
   if (rel === "scheduler/src/forks/Scheduler.ts") {
     code = code.replace("  return (function (this: unknown) {\n    var previousPriorityLevel = currentPriorityLevel;\n    currentPriorityLevel = parentPriorityLevel;\n    try {\n      return callback.apply(this, (arguments as unknown as []));",
       "  return (function (this: unknown, ...args: Array<unknown>) {\n    var previousPriorityLevel = currentPriorityLevel;\n    currentPriorityLevel = parentPriorityLevel;\n    try {\n      return (callback as (this: unknown, ...args: Array<unknown>) => unknown).apply(this, args);");
-    // Blitz native has no host timer or microtask loop; drain scheduled work
-    // synchronously instead of deferring to an absent setTimeout/setImmediate.
-    code = code.replace(
-      "if (typeof localSetImmediate === \"function\") {\n" +
-      "  schedulePerformWorkUntilDeadline = () => {\n" +
-      "    localSetImmediate(performWorkUntilDeadline);\n" +
-      "  };\n" +
-      "} else {\n" +
-      "  schedulePerformWorkUntilDeadline = () => {\n" +
-      "    localSetTimeout(performWorkUntilDeadline, 0);\n" +
-      "  };\n" +
-      "}",
-      "// Blitz native has no host timer/microtask loop; drain scheduled work synchronously.\n" +
-      "schedulePerformWorkUntilDeadline = () => {\n" +
-      "  performWorkUntilDeadline();\n" +
-      "};",
-    );
   }
   if (rel === "react/src/jsx/ReactJSXElement.ts") {
     // `let propName;` is inferred as `any` by scriptc through for..in loops.

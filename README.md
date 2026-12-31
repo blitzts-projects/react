@@ -132,7 +132,7 @@ npm create @blitzts/app@latest my-app -- --bundler rsbuild --template react
 | `npm run native:check` | 复用 `vite.config.ts` / `rsbuild.config.ts` 生成 `.native/*.ts(x)` + `APP_CSS` / `APP_HTML`，严格 TS 校验，**零 JS 产物** |
 | `npm run native:build` | 在 `native:check` 基础上调用 `scriptc coverage` + `scriptc build --ffi` |
 
-native 构建直接解析 `index.html` 的 `<script type="module" src="/src/browser.tsx">`，复用浏览器挂载入口作为 native 入口；codemod 自动将裸 `document` 绑定到 `@blitzts/dom`、将 `createRoot(...).render(...)` 包进 `flushSync`，保证首次渲染在同步 C ABI 启动阶段完成。`build.rollupOptions.input`（Vite）/ `source.entry`（Rsbuild）指定的 `src/main.tsx` 作为业务组件/模型定义被依赖图纳入；浏览器源码零改动，native 构建全程不调用 `vite build` / `rsbuild build` / Rollup。
+native 构建直接解析 `index.html` 的 `<script type="module" src="/src/browser.tsx">`，复用浏览器挂载入口作为 native 入口；codemod 仅将裸 `document` 绑定到 `@blitzts/dom`，不注入 `flushSync`、不改写 React 的调度链——首次渲染与后续状态更新都走 React 官方的「microtask → Scheduler → render」异步调度。`build.rollupOptions.input`（Vite）/ `source.entry`（Rsbuild）指定的 `src/main.tsx` 作为业务组件/模型定义被依赖图纳入；浏览器源码零改动，native 构建全程不调用 `vite build` / `rsbuild build` / Rollup。
 
 ### Rsbuild 适配要点
 
@@ -200,7 +200,7 @@ after back: http://localhost/ Home
 
 - `ReactChildren.forEachChildren`：用递归数组遍历替换 `mapChildren`，绕开 scriptc 对嵌套数组 children 的槽推断限制。
 - `ReactStartTransition.ts`：把 thenable cast 移入 `typeof returnValue === "object" && returnValue !== null` 分支，避免 `undefined` 进入 object 槽。
-- 调度入口同步化：scriptc 0.6.1 本身支持 `queueMicrotask` 与 `setTimeout`（含事件回调内排队与嵌套调用，都会在同步块结束后 drain），但 React 的「微任务 → Scheduler 回调 → 渲染」两级异步链在 Blitz native 的 C ABI 事件回调下不会在当前交互内落地。因此把 `ReactFiberConfig.ts` 的 `scheduleMicrotask` 与 `Scheduler.ts` 的 `schedulePerformWorkUntilDeadline` 改为同步执行，保留 `supportsMicrotasks = true` 与 `dom-adapter/host-config.ts` 不变；事件与 `popstate` 后 React 自动刷新，无需调用方手动 `flushSync`。
+- 保持 React / React DOM 官方异步调度，只做类型层适配：`ReactFiberConfig.ts` 在 `HostConfig` 接口补 `scheduleMicrotask?: (fn: () => void) => void` 并委托给宿主配置（回退 `queueMicrotask`），`Scheduler.ts` 的 `schedulePerformWorkUntilDeadline` 保留官方 `setImmediate` / `setTimeout` 分支；`scriptc 0.6.1` 的 `scr_loop_run` 会在入口返回后 drain microtask 与 timer，因此无需同步化任何调度入口。`dom-adapter/host-config.ts` 的 `resolveUpdatePriority()` 对齐 React DOM：无事件上下文时返回 `DefaultEventPriority`（16）而不是 `NoEventPriority`（0），避免 `requestUpdateLane()` 算出 `NoLane` 使 `createRoot().render()` 的更新被静默丢弃。
 - `createLocation` / `push` / `replace`：字段级 narrow 构造完整 `Location`，避免对象展开被推断成只含 `pathname/search/hash` 的三字段布局，也避免把 `Path` 直接 cast 为带 `key` 的 `Location`。
 - `createRoutesFromChildren` 的 `invariant` 文案：避免在 `element.type` 为函数组件时做 function→object cast。
 - `SyntheticEvent.preventDefault` / `stopPropagation` 与 `@blitzts/dom` 的 `BlitzEvent` 对应字段改为实例函数字段，避免 scriptc 将接口方法调用静态绑定到 `BlitzEvent.prototype`。

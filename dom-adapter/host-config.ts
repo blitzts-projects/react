@@ -283,7 +283,10 @@ export const DOMHostConfig = {
   },
 
   resolveUpdatePriority(): number {
-    return currentUpdatePriority;
+    // Mirrors React DOM's `window.event ? getEventPriority(window.event) : DefaultEventPriority`:
+    // outside an event handler there is no active update priority, so updates must
+    // land on DefaultLane (16) rather than NoLane (0).
+    return currentUpdatePriority === 0 ? DefaultEventPriority : currentUpdatePriority;
   },
 
   hideInstance(instance: HostNode): void {

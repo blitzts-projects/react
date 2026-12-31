@@ -80,60 +80,23 @@ function insertImportsAfterDirectives(code, importLines) {
   return lines.join("\n");
 }
 
-function findMatchingParen(text, openIndex) {
-  let depth = 0;
-  for (let i = openIndex; i < text.length; i++) {
-    const ch = text[i];
-    if (ch === "(") depth++;
-    else if (ch === ")") {
-      depth--;
-      if (depth === 0) return i;
-    }
-  }
-  return -1;
-}
-
 /**
  * Adapt a standard browser entry (e.g. `src/browser.tsx` referenced by
  * `index.html`) to the Blitz native host without changing browser source:
- * - bare `document` -> `import { document } from "@blitzts/dom"`
- * - `createRoot(...).render(...)` / `hydrateRoot(...).render(...)` ->
- *   `flushSync(() => ...)` so the initial render lands synchronously.
+ * bare `document` -> `import { document } from "@blitzts/dom"`.
  *
- * Only patterns actually present are rewritten; component-definition entries
- * are left untouched.
+ * React's own async scheduling (microtask -> Scheduler -> render) is left intact;
+ * no `flushSync` is injected. Only patterns actually present are rewritten;
+ * component-definition entries are left untouched.
  */
 function withNativeHostAdapter(code) {
-  let out = code;
-  const hasLocalDocument = /\b(?:const|let|var|function|class)\s+document\b/.test(out);
-  const importedDocument = /import\s*\{[^}]*\bdocument\b[^}]*\}\s*from\s*["']@blitzts\/dom["']/.test(out);
+  const hasLocalDocument = /\b(?:const|let|var|function|class)\s+document\b/.test(code);
+  const importedDocument = /import\s*\{[^}]*\bdocument\b[^}]*\}\s*from\s*["']@blitzts\/dom["']/.test(code);
   const importLines = [];
-  if (!hasLocalDocument && !importedDocument && /\bdocument\s*\./.test(out)) {
+  if (!hasLocalDocument && !importedDocument && /\bdocument\s*\./.test(code)) {
     importLines.push('import { document } from "@blitzts/dom";');
   }
-
-  const renderRe = /\b(?:createRoot|hydrateRoot)\s*\(/g;
-  let match;
-  while ((match = renderRe.exec(out)) !== null) {
-    const open1 = match.index + match[0].length - 1;
-    const close1 = findMatchingParen(out, open1);
-    if (close1 < 0) continue;
-    const dot = out.slice(close1 + 1).match(/^\s*\.render\s*\(/);
-    if (!dot) continue;
-    const open2 = close1 + 1 + dot[0].length - 1;
-    const close2 = findMatchingParen(out, open2);
-    if (close2 < 0) continue;
-    const before = out.slice(Math.max(0, match.index - 40), match.index);
-    if (/flushSync\s*\(\s*(?:\(\)\s*=>\s*)?$/.test(before)) continue;
-    const call = out.slice(match.index, close2 + 1);
-    out = out.slice(0, match.index) + `flushSync(() => ${call})` + out.slice(close2 + 1);
-    renderRe.lastIndex = match.index + `flushSync(() => `.length + call.length;
-  }
-  const importedFlushSync = /import\s*\{[^}]*\bflushSync\b[^}]*\}\s*from\s*["']@blitzts\/react-dom["']/.test(out);
-  if (!importedFlushSync && /\bflushSync\s*\(/.test(out)) {
-    importLines.push('import { flushSync } from "@blitzts/react-dom";');
-  }
-  return insertImportsAfterDirectives(out, importLines);
+  return insertImportsAfterDirectives(code, importLines);
 }
 
 function withInitBootstrap(code, entryOut, outDir, opts, hasCss, hasHtml) {
