@@ -1,0 +1,1630 @@
+{
+  "ffi_format": 6,
+  "functions": [
+    {
+      "name": "blitzAbiVersion",
+      "symbol": "blitz_abi_version",
+      "params": [],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzEngineCreate",
+      "symbol": "blitz_engine_create",
+      "params": [],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzEngineDestroy",
+      "symbol": "blitz_engine_destroy",
+      "params": [
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzSetEventCallback",
+      "symbol": "blitz_set_event_callback",
+      "params": [
+        "u32",
+        {
+          "callback": {
+            "id": "event",
+            "lifetime": "retained",
+            "params": [
+              "u32",
+              "u32",
+              "u32",
+              "string",
+              "f32",
+              "f32",
+              "u32",
+              "u32",
+              {
+                "context": "event"
+              }
+            ],
+            "returns": "void"
+          }
+        },
+        {
+          "context": "event"
+        }
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzSetLogCallback",
+      "symbol": "blitz_set_log_callback",
+      "params": [
+        "u32",
+        {
+          "callback": {
+            "id": "log",
+            "lifetime": "retained",
+            "params": [
+              "string",
+              {
+                "context": "log"
+              }
+            ],
+            "returns": "void"
+          }
+        },
+        {
+          "context": "log"
+        }
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzSetRedrawCallback",
+      "symbol": "blitz_set_redraw_callback",
+      "params": [
+        "u32",
+        {
+          "callback": {
+            "id": "redraw",
+            "lifetime": "retained",
+            "params": [
+              "u32",
+              {
+                "context": "redraw"
+              }
+            ],
+            "returns": "void"
+          }
+        },
+        {
+          "context": "redraw"
+        }
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzSetAnimationFrameCallback",
+      "symbol": "blitz_set_animation_frame_callback",
+      "params": [
+        "u32",
+        {
+          "callback": {
+            "id": "animation_frame",
+            "lifetime": "retained",
+            "params": [
+              "u32",
+              "f64",
+              {
+                "context": "animation_frame"
+              }
+            ],
+            "returns": "void"
+          }
+        },
+        {
+          "context": "animation_frame"
+        }
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzNow",
+      "symbol": "blitz_now",
+      "params": [],
+      "returns": "f64"
+    },
+    {
+      "name": "blitzDocumentFromHtml",
+      "symbol": "blitz_document_from_html",
+      "params": [
+        "u32",
+        "string"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzDocumentFromXml",
+      "symbol": "blitz_document_from_xml",
+      "params": [
+        "u32",
+        "string"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzDocumentDestroy",
+      "symbol": "blitz_document_destroy",
+      "params": [
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzDocumentSetBaseUrl",
+      "symbol": "blitz_document_set_base_url",
+      "params": [
+        "u32",
+        "string"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzDocumentSetViewport",
+      "symbol": "blitz_document_set_viewport",
+      "params": [
+        "u32",
+        "f32",
+        "f32",
+        "f32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzDocumentViewport",
+      "symbol": "blitz_document_viewport",
+      "params": [
+        "u32",
+        "mutable-bytes"
+      ],
+      "returns": "bool"
+    },
+    {
+      "name": "blitzDocumentResolve",
+      "symbol": "blitz_document_resolve",
+      "params": [
+        "u32",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzDocumentPoll",
+      "symbol": "blitz_document_poll",
+      "params": [
+        "u32"
+      ],
+      "returns": "bool"
+    },
+    {
+      "name": "blitzDocumentRender",
+      "symbol": "blitz_document_render",
+      "params": [
+        "u32",
+        "mutable-bytes"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "blitzDocumentSavePng",
+      "symbol": "blitz_document_save_png",
+      "params": [
+        "u32",
+        "string"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "blitzDocumentTitle",
+      "symbol": "blitz_document_title",
+      "params": [
+        "u32",
+        "mutable-bytes"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "blitzDocumentRoot",
+      "symbol": "blitz_document_root",
+      "params": [
+        "u32"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzDocumentGetElementById",
+      "symbol": "blitz_document_get_element_by_id",
+      "params": [
+        "u32",
+        "string"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzDocumentQuerySelector",
+      "symbol": "blitz_document_query_selector",
+      "params": [
+        "u32",
+        "string"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzDocumentFromHtmlWithCss",
+      "symbol": "blitz_document_from_html_with_css",
+      "params": [
+        "u32",
+        "string",
+        "string"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzDocumentSynthesizeClick",
+      "symbol": "blitz_document_synthesize_click",
+      "params": [
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzDocumentDispatchKeyDown",
+      "symbol": "blitz_document_dispatch_key_down",
+      "params": [
+        "u32",
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzDocumentDispatchKeyUp",
+      "symbol": "blitz_document_dispatch_key_up",
+      "params": [
+        "u32",
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzDocumentDispatchPointer",
+      "symbol": "blitz_document_dispatch_pointer",
+      "params": [
+        "u32",
+        "u32",
+        "f32",
+        "f32",
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzDocumentUrl",
+      "symbol": "blitz_document_url",
+      "params": [
+        "u32",
+        "mutable-bytes"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "blitzDocumentScroll",
+      "symbol": "blitz_document_scroll",
+      "params": [
+        "u32",
+        "f64",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzDocumentScrollOffset",
+      "symbol": "blitz_document_scroll_offset",
+      "params": [
+        "u32",
+        "mutable-bytes"
+      ],
+      "returns": "bool"
+    },
+    {
+      "name": "blitzWindowRequestAnimationFrame",
+      "symbol": "blitz_window_request_animation_frame",
+      "params": [
+        "u32"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzWindowCancelAnimationFrame",
+      "symbol": "blitz_window_cancel_animation_frame",
+      "params": [
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzWindowRunAnimationFrame",
+      "symbol": "blitz_window_run_animation_frame",
+      "params": [
+        "u32",
+        "f64"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzNodeTag",
+      "symbol": "blitz_node_tag",
+      "params": [
+        "u32",
+        "mutable-bytes"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "blitzNodeId",
+      "symbol": "blitz_node_id",
+      "params": [
+        "u32",
+        "mutable-bytes"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "blitzNodeText",
+      "symbol": "blitz_node_text",
+      "params": [
+        "u32",
+        "mutable-bytes"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "blitzNodeSetText",
+      "symbol": "blitz_node_set_text",
+      "params": [
+        "u32",
+        "string"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzNodeInnerHtml",
+      "symbol": "blitz_node_inner_html",
+      "params": [
+        "u32",
+        "mutable-bytes"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "blitzNodeSetInnerHtml",
+      "symbol": "blitz_node_set_inner_html",
+      "params": [
+        "u32",
+        "string"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzNodeGetAttribute",
+      "symbol": "blitz_node_get_attribute",
+      "params": [
+        "u32",
+        "string",
+        "mutable-bytes"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "blitzNodeSetAttribute",
+      "symbol": "blitz_node_set_attribute",
+      "params": [
+        "u32",
+        "string",
+        "string"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzNodeRemoveAttribute",
+      "symbol": "blitz_node_remove_attribute",
+      "params": [
+        "u32",
+        "string"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzNodeSetStyle",
+      "symbol": "blitz_node_set_style",
+      "params": [
+        "u32",
+        "string",
+        "string"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzNodeRemoveStyle",
+      "symbol": "blitz_node_remove_style",
+      "params": [
+        "u32",
+        "string"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzNodeComputedStyle",
+      "symbol": "blitz_node_computed_style",
+      "params": [
+        "u32",
+        "string",
+        "mutable-bytes"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "blitzNodeParent",
+      "symbol": "blitz_node_parent",
+      "params": [
+        "u32"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzNodeFirstChild",
+      "symbol": "blitz_node_first_child",
+      "params": [
+        "u32"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzNodeLastChild",
+      "symbol": "blitz_node_last_child",
+      "params": [
+        "u32"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzNodePreviousSibling",
+      "symbol": "blitz_node_previous_sibling",
+      "params": [
+        "u32"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzNodeNextSibling",
+      "symbol": "blitz_node_next_sibling",
+      "params": [
+        "u32"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzNodeCreateElement",
+      "symbol": "blitz_node_create_element",
+      "params": [
+        "u32",
+        "string"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzNodeCreateText",
+      "symbol": "blitz_node_create_text",
+      "params": [
+        "u32",
+        "string"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzNodeCreateComment",
+      "symbol": "blitz_node_create_comment",
+      "params": [
+        "u32",
+        "string"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzNodeAppendChild",
+      "symbol": "blitz_node_append_child",
+      "params": [
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzNodeInsertBefore",
+      "symbol": "blitz_node_insert_before",
+      "params": [
+        "u32",
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzNodeRemoveChild",
+      "symbol": "blitz_node_remove_child",
+      "params": [
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzNodeClone",
+      "symbol": "blitz_node_clone",
+      "params": [
+        "u32"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzNodeBounds",
+      "symbol": "blitz_node_bounds",
+      "params": [
+        "u32",
+        "mutable-bytes"
+      ],
+      "returns": "bool"
+    },
+    {
+      "name": "blitzNodeIsElement",
+      "symbol": "blitz_node_is_element",
+      "params": [
+        "u32"
+      ],
+      "returns": "bool"
+    },
+    {
+      "name": "blitzNodeIsText",
+      "symbol": "blitz_node_is_text",
+      "params": [
+        "u32"
+      ],
+      "returns": "bool"
+    },
+    {
+      "name": "blitzNodeAddEventListener",
+      "symbol": "blitz_node_add_event_listener",
+      "params": [
+        "u32",
+        "string",
+        {
+          "callback": {
+            "id": "listener",
+            "lifetime": "retained",
+            "params": [
+              "u32",
+              "u32",
+              "string",
+              "f32",
+              "f32",
+              "u32",
+              "u32",
+              {
+                "context": "listener"
+              }
+            ],
+            "returns": "void"
+          }
+        },
+        {
+          "context": "listener"
+        }
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzNodeRemoveEventListener",
+      "symbol": "blitz_node_remove_event_listener",
+      "params": [
+        "u32",
+        "string"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasCreate",
+      "symbol": "blitz_canvas_create",
+      "params": [
+        "u32",
+        "u32"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzCanvasDestroy",
+      "symbol": "blitz_canvas_destroy",
+      "params": [
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasGetWidth",
+      "symbol": "blitz_canvas_get_width",
+      "params": [
+        "u32"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzCanvasGetHeight",
+      "symbol": "blitz_canvas_get_height",
+      "params": [
+        "u32"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzCanvasSetWidth",
+      "symbol": "blitz_canvas_set_width",
+      "params": [
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasSetHeight",
+      "symbol": "blitz_canvas_set_height",
+      "params": [
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasResize",
+      "symbol": "blitz_canvas_resize",
+      "params": [
+        "u32",
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasAttach",
+      "symbol": "blitz_canvas_attach",
+      "params": [
+        "u32",
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasFlush",
+      "symbol": "blitz_canvas_flush",
+      "params": [
+        "u32"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "blitzCanvasGetPixels",
+      "symbol": "blitz_canvas_get_pixels",
+      "params": [
+        "u32",
+        "mutable-bytes"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "blitzCanvasSave",
+      "symbol": "blitz_canvas_save",
+      "params": [
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasRestore",
+      "symbol": "blitz_canvas_restore",
+      "params": [
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasReset",
+      "symbol": "blitz_canvas_reset",
+      "params": [
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasSetFillColor",
+      "symbol": "blitz_canvas_set_fill_color",
+      "params": [
+        "u32",
+        "f32",
+        "f32",
+        "f32",
+        "f32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasSetFillGradient",
+      "symbol": "blitz_canvas_set_fill_gradient",
+      "params": [
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasSetFillPattern",
+      "symbol": "blitz_canvas_set_fill_pattern",
+      "params": [
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasSetStrokeColor",
+      "symbol": "blitz_canvas_set_stroke_color",
+      "params": [
+        "u32",
+        "f32",
+        "f32",
+        "f32",
+        "f32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasSetStrokeGradient",
+      "symbol": "blitz_canvas_set_stroke_gradient",
+      "params": [
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasSetStrokePattern",
+      "symbol": "blitz_canvas_set_stroke_pattern",
+      "params": [
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasSetGlobalAlpha",
+      "symbol": "blitz_canvas_set_global_alpha",
+      "params": [
+        "u32",
+        "f32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasSetCompositeOp",
+      "symbol": "blitz_canvas_set_composite_op",
+      "params": [
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasSetLineWidth",
+      "symbol": "blitz_canvas_set_line_width",
+      "params": [
+        "u32",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasSetLineCap",
+      "symbol": "blitz_canvas_set_line_cap",
+      "params": [
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasSetLineJoin",
+      "symbol": "blitz_canvas_set_line_join",
+      "params": [
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasSetMiterLimit",
+      "symbol": "blitz_canvas_set_miter_limit",
+      "params": [
+        "u32",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasSetLineDash",
+      "symbol": "blitz_canvas_set_line_dash",
+      "params": [
+        "u32",
+        "string"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasSetLineDashOffset",
+      "symbol": "blitz_canvas_set_line_dash_offset",
+      "params": [
+        "u32",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasSetShadowBlur",
+      "symbol": "blitz_canvas_set_shadow_blur",
+      "params": [
+        "u32",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasSetShadowColor",
+      "symbol": "blitz_canvas_set_shadow_color",
+      "params": [
+        "u32",
+        "f32",
+        "f32",
+        "f32",
+        "f32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasSetShadowOffsetX",
+      "symbol": "blitz_canvas_set_shadow_offset_x",
+      "params": [
+        "u32",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasSetShadowOffsetY",
+      "symbol": "blitz_canvas_set_shadow_offset_y",
+      "params": [
+        "u32",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasSetFont",
+      "symbol": "blitz_canvas_set_font",
+      "params": [
+        "u32",
+        "string"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasSetTextAlign",
+      "symbol": "blitz_canvas_set_text_align",
+      "params": [
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasSetTextBaseline",
+      "symbol": "blitz_canvas_set_text_baseline",
+      "params": [
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasSetImageSmoothingEnabled",
+      "symbol": "blitz_canvas_set_image_smoothing_enabled",
+      "params": [
+        "u32",
+        "bool"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasTranslate",
+      "symbol": "blitz_canvas_translate",
+      "params": [
+        "u32",
+        "f64",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasRotate",
+      "symbol": "blitz_canvas_rotate",
+      "params": [
+        "u32",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasScale",
+      "symbol": "blitz_canvas_scale",
+      "params": [
+        "u32",
+        "f64",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasTransform",
+      "symbol": "blitz_canvas_transform",
+      "params": [
+        "u32",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasSetTransform",
+      "symbol": "blitz_canvas_set_transform",
+      "params": [
+        "u32",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasResetTransform",
+      "symbol": "blitz_canvas_reset_transform",
+      "params": [
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasGetTransform",
+      "symbol": "blitz_canvas_get_transform",
+      "params": [
+        "u32",
+        "mutable-bytes"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "blitzCanvasCreateLinearGradient",
+      "symbol": "blitz_canvas_create_linear_gradient",
+      "params": [
+        "f64",
+        "f64",
+        "f64",
+        "f64"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzCanvasCreateRadialGradient",
+      "symbol": "blitz_canvas_create_radial_gradient",
+      "params": [
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzCanvasCreateConicGradient",
+      "symbol": "blitz_canvas_create_conic_gradient",
+      "params": [
+        "f64",
+        "f64",
+        "f64",
+        "f64"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzCanvasGradientAddColorStop",
+      "symbol": "blitz_canvas_gradient_add_color_stop",
+      "params": [
+        "u32",
+        "f32",
+        "f32",
+        "f32",
+        "f32",
+        "f32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasGradientDestroy",
+      "symbol": "blitz_canvas_gradient_destroy",
+      "params": [
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasPatternCreate",
+      "symbol": "blitz_canvas_pattern_create",
+      "params": [
+        "u32",
+        "string"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzCanvasPatternDestroy",
+      "symbol": "blitz_canvas_pattern_destroy",
+      "params": [
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasPatternSetTransform",
+      "symbol": "blitz_canvas_pattern_set_transform",
+      "params": [
+        "u32",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasClearRect",
+      "symbol": "blitz_canvas_clear_rect",
+      "params": [
+        "u32",
+        "f64",
+        "f64",
+        "f64",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasFillRect",
+      "symbol": "blitz_canvas_fill_rect",
+      "params": [
+        "u32",
+        "f64",
+        "f64",
+        "f64",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasStrokeRect",
+      "symbol": "blitz_canvas_stroke_rect",
+      "params": [
+        "u32",
+        "f64",
+        "f64",
+        "f64",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasBeginPath",
+      "symbol": "blitz_canvas_begin_path",
+      "params": [
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasClosePath",
+      "symbol": "blitz_canvas_close_path",
+      "params": [
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasMoveTo",
+      "symbol": "blitz_canvas_move_to",
+      "params": [
+        "u32",
+        "f64",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasLineTo",
+      "symbol": "blitz_canvas_line_to",
+      "params": [
+        "u32",
+        "f64",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasBezierCurveTo",
+      "symbol": "blitz_canvas_bezier_curve_to",
+      "params": [
+        "u32",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasQuadraticCurveTo",
+      "symbol": "blitz_canvas_quadratic_curve_to",
+      "params": [
+        "u32",
+        "f64",
+        "f64",
+        "f64",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasArc",
+      "symbol": "blitz_canvas_arc",
+      "params": [
+        "u32",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "bool"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasArcTo",
+      "symbol": "blitz_canvas_arc_to",
+      "params": [
+        "u32",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasEllipse",
+      "symbol": "blitz_canvas_ellipse",
+      "params": [
+        "u32",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "bool"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasRect",
+      "symbol": "blitz_canvas_rect",
+      "params": [
+        "u32",
+        "f64",
+        "f64",
+        "f64",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasRoundRect",
+      "symbol": "blitz_canvas_round_rect",
+      "params": [
+        "u32",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "string"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasFill",
+      "symbol": "blitz_canvas_fill",
+      "params": [
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasStroke",
+      "symbol": "blitz_canvas_stroke",
+      "params": [
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasClip",
+      "symbol": "blitz_canvas_clip",
+      "params": [
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasIsPointInPath",
+      "symbol": "blitz_canvas_is_point_in_path",
+      "params": [
+        "u32",
+        "f64",
+        "f64",
+        "u32"
+      ],
+      "returns": "bool"
+    },
+    {
+      "name": "blitzCanvasIsPointInStroke",
+      "symbol": "blitz_canvas_is_point_in_stroke",
+      "params": [
+        "u32",
+        "f64",
+        "f64"
+      ],
+      "returns": "bool"
+    },
+    {
+      "name": "blitzCanvasFillText",
+      "symbol": "blitz_canvas_fill_text",
+      "params": [
+        "u32",
+        "string",
+        "f64",
+        "f64",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasStrokeText",
+      "symbol": "blitz_canvas_stroke_text",
+      "params": [
+        "u32",
+        "string",
+        "f64",
+        "f64",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasMeasureText",
+      "symbol": "blitz_canvas_measure_text",
+      "params": [
+        "u32",
+        "string",
+        "mutable-bytes"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "blitzCanvasDrawImage",
+      "symbol": "blitz_canvas_draw_image",
+      "params": [
+        "u32",
+        "u32",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasGetImageData",
+      "symbol": "blitz_canvas_get_image_data",
+      "params": [
+        "u32",
+        "i32",
+        "i32",
+        "i32",
+        "i32",
+        "mutable-bytes"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "blitzCanvasPutImageData",
+      "symbol": "blitz_canvas_put_image_data",
+      "params": [
+        "u32",
+        "mutable-bytes",
+        "i32",
+        "i32",
+        "i32",
+        "i32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasPathCreate",
+      "symbol": "blitz_canvas_path_create",
+      "params": [
+        "string"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzCanvasPathDestroy",
+      "symbol": "blitz_canvas_path_destroy",
+      "params": [
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasPathMoveTo",
+      "symbol": "blitz_canvas_path_move_to",
+      "params": [
+        "u32",
+        "f64",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasPathLineTo",
+      "symbol": "blitz_canvas_path_line_to",
+      "params": [
+        "u32",
+        "f64",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasPathBezierCurveTo",
+      "symbol": "blitz_canvas_path_bezier_curve_to",
+      "params": [
+        "u32",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasPathQuadraticCurveTo",
+      "symbol": "blitz_canvas_path_quadratic_curve_to",
+      "params": [
+        "u32",
+        "f64",
+        "f64",
+        "f64",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasPathArc",
+      "symbol": "blitz_canvas_path_arc",
+      "params": [
+        "u32",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "bool"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasPathArcTo",
+      "symbol": "blitz_canvas_path_arc_to",
+      "params": [
+        "u32",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasPathEllipse",
+      "symbol": "blitz_canvas_path_ellipse",
+      "params": [
+        "u32",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "bool"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasPathRect",
+      "symbol": "blitz_canvas_path_rect",
+      "params": [
+        "u32",
+        "f64",
+        "f64",
+        "f64",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasPathRoundRect",
+      "symbol": "blitz_canvas_path_round_rect",
+      "params": [
+        "u32",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "string"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasPathClose",
+      "symbol": "blitz_canvas_path_close",
+      "params": [
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasPathAddPath",
+      "symbol": "blitz_canvas_path_add_path",
+      "params": [
+        "u32",
+        "u32",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64",
+        "f64"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasFillPath",
+      "symbol": "blitz_canvas_fill_path",
+      "params": [
+        "u32",
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasStrokePath",
+      "symbol": "blitz_canvas_stroke_path",
+      "params": [
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasClipPath",
+      "symbol": "blitz_canvas_clip_path",
+      "params": [
+        "u32",
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzCanvasIsPointInPath2D",
+      "symbol": "blitz_canvas_is_point_in_path2d",
+      "params": [
+        "u32",
+        "u32",
+        "f64",
+        "f64",
+        "u32"
+      ],
+      "returns": "bool"
+    },
+    {
+      "name": "blitzCanvasIsPointInStroke2D",
+      "symbol": "blitz_canvas_is_point_in_stroke2d",
+      "params": [
+        "u32",
+        "u32",
+        "f64",
+        "f64"
+      ],
+      "returns": "bool"
+    }
+  ],
+  "libraries": [
+    "/workspace/blitz-scriptc/target/release/libblitz_capi.a"
+  ],
+  "system_libraries": [
+    "pthread",
+    "dl",
+    "m",
+    "fontconfig"
+  ]
+}
