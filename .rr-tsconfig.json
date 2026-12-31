@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "jsx": "preserve",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "paths": {
+      "@blitzts/react": ["./dist/npm/react-core/index.ts"],
+      "@blitzts/react/host-config": ["./dist/npm/react-core/react-reconciler/src/ReactFiberConfig.ts"],
+      "@blitzts/react/*": ["./dist/npm/react-core/*"],
+      "@blitzts/react-dom": ["./dist/npm/react-dom/index.ts"],
+      "@blitzts/dom": ["./vendor/blitz-scriptc/dom.ts"],
+      "@blitzts/react-router": ["./dist/npm/react-router/index.ts"]
+    }
+  },
+  "include": ["dist/npm/react-router/**/*", "examples/react-router.tsx"]
+}

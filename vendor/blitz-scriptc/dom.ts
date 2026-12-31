@@ -796,10 +796,12 @@ export class BlitzWindow {
   readonly performance: Performance;
   readonly location: BlitzLocation;
   readonly history: BlitzHistory;
-  constructor(doc: number, engine: number, url: string = DEFAULT_BASE_URL) {
+  readonly document: BlitzDocument;
+  constructor(doc: number, engine: number, url: string = DEFAULT_BASE_URL, owner?: BlitzDocument) {
     this.doc = doc;
     this.engine = engine;
     this.performance = performance;
+    this.document = owner === undefined ? (undefined as unknown as BlitzDocument) : owner;
     const nav = createNavigation(doc, url, (payload) => {
       const event = new BlitzEvent(
         payload.type, null, null, 0, 0, 0, 0,
@@ -811,7 +813,7 @@ export class BlitzWindow {
     this.history = nav.history;
   }
   /** Window-level events (`popstate`, `hashchange`, custom events). */
-  addEventListener(type: string, listener: EventListener): void {
+  addEventListener(type: string, listener: EventListener, _options?: unknown): void {
     const key = listenerKey(this.doc, type);
     let list = listeners.get(key);
     if (list === undefined) {
@@ -820,7 +822,7 @@ export class BlitzWindow {
     }
     list.push(listener);
   }
-  removeEventListener(type: string, listener?: EventListener): void {
+  removeEventListener(type: string, listener?: EventListener, _options?: unknown): void {
     const key = listenerKey(this.doc, type);
     const list = listeners.get(key);
     if (list === undefined) return;
@@ -923,6 +925,40 @@ function withStylesheet(html: string, css: string): string {
   return style + html;
 }
 
+/** Match one or more simple selectors (`tag`, `#id`, `.class`, or combinations). */
+function matchesSimpleSelector(el: BlitzElement, groups: string[]): boolean {
+  for (let i = 0; i < groups.length; i++) {
+    const raw = groups[i].trim();
+    if (raw.length === 0) continue;
+    let tag = "";
+    let id = "";
+    const classes: string[] = [];
+    let j = 0;
+    while (j < raw.length) {
+      const ch = raw.charAt(j);
+      if (ch === "#" || ch === ".") {
+        let k = j + 1;
+        while (k < raw.length && raw.charAt(k) !== "#" && raw.charAt(k) !== ".") k++;
+        const name = raw.substring(j + 1, k);
+        if (ch === "#") id = name;
+        else classes.push(name);
+        j = k;
+      } else {
+        tag += ch;
+        j++;
+      }
+    }
+    if (tag.length > 0 && el.tagName.toUpperCase() !== tag.toUpperCase()) continue;
+    if (id.length > 0 && el.id !== id) continue;
+    let ok = true;
+    for (let c = 0; c < classes.length; c++) {
+      if (!el.classList.contains(classes[c])) ok = false;
+    }
+    if (ok) return true;
+  }
+  return false;
+}
+
 export class BlitzDocument {
   readonly handle: number;
   readonly engine: number;
@@ -930,7 +966,7 @@ export class BlitzDocument {
   constructor(handle: number, engine: number, url: string = DEFAULT_BASE_URL) {
     this.handle = handle;
     this.engine = engine;
-    this.window = new BlitzWindow(handle, engine, url);
+    this.window = new BlitzWindow(handle, engine, url, this);
   }
 
   private findChildElement(parent: BlitzNode | null, tag: string): BlitzElement | null {
@@ -1002,6 +1038,26 @@ export class BlitzDocument {
   getElementById(id: string): BlitzElement | null {
     const handle = blitzDocumentGetElementById(this.handle, id);
     return handle === 0 ? null : new BlitzElement(handle, this.handle);
+  }
+
+  /** Find the first element matching simple selectors (`tag`, `#id`, `.class`, comma-separated). */
+  querySelector(selector: string): BlitzElement | null {
+    const groups = selector.split(",");
+    return this.querySelectorIn(blitzDocumentRoot(this.handle), groups);
+  }
+  private querySelectorIn(handle: number, groups: string[]): BlitzElement | null {
+    if (handle === 0) return null;
+    if (blitzNodeIsElement(handle)) {
+      const element = new BlitzElement(handle, this.handle);
+      if (matchesSimpleSelector(element, groups)) return element;
+    }
+    let child = blitzNodeFirstChild(handle);
+    while (child !== 0) {
+      const hit = this.querySelectorIn(child, groups);
+      if (hit !== null) return hit;
+      child = blitzNodeNextSibling(child);
+    }
+    return null;
   }
 
   setViewport(width: number, height: number, scale: number = 1.0): void {
@@ -1096,6 +1152,8 @@ export function init(options: DocumentOptions = {}): BlitzDocument {
   setDocument(doc);
   return doc;
 }
+
+export { parseUrl } from "./history.ts";
 
 // Default browser-like globals are ready on import. Call init({ html }) to reset.
 init();

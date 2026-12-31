@@ -73,3 +73,8 @@ jobs:
               test -z "$(find "$dir/.native" \( -name '*.js' -o -name '*.mjs' \))"
             done
           done
+      - name: Generate @blitzts/react-router native TS package and verify strictness
+        run: |
+          node tools/publish/react-router-cli.mjs
+          node tools/publish/react-router-cli.mjs --pack
+          ./tools/vite-native-codemod/node_modules/.bin/tsc -p .rr-tsconfig.json

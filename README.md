@@ -154,3 +154,38 @@ native 构建器通过 `@rsbuild/core` 的 `loadConfig` / `loadEnv` 读取 `rsbu
 ```bash
 gh workflow run publish-scaffold.yml -f version=0.1.1
 ```
+
+## `@blitzts/react-router`：Web 语义 SPA 路由
+
+基于 `react-router@8.5.5` 官方 TypeScript 源码裁剪、静态收紧，适配 `@blitzts/dom` 的 Web 语义 `window.location` / `window.history`，以未编译 `.ts`/`.tsx` 源码包形式发布（`scriptc: { source: true }`，零 JS）：
+
+```bash
+node tools/publish/react-router-cli.mjs
+node tools/publish/react-router-cli.mjs --pack
+./tools/vite-native-codemod/node_modules/.bin/tsc -p .rr-tsconfig.json
+```
+
+生成包 `dist/npm/react-router` 共 19 个原生 TS/TSX 文件，`0 any`、`0 __DEV__`，相对导入全部带显式 `.ts`/`.tsx` 扩展名，TypeScript 5.9 与 7.1 严格校验均 0 错误。CI 已接入生成、tarball 预览与严格类型校验。
+
+覆盖的 SPA 声明式 API：
+
+| 分类 | API |
+|---|---|
+| 路由容器 | `BrowserRouter`、`HashRouter`、`Routes`、`Route`、`Outlet`、`Router`、`MemoryRouter`、`Navigate` |
+| 链接 | `Link`、`NavLink`、`useLinkClickHandler` |
+| Hooks | `useLocation`、`useNavigate`、`useParams`、`useSearchParams`、`useResolvedPath`、`useHref`、`useMatch`、`useRoutes`、`useBeforeUnload`、`useInRouterContext`、`useNavigationType` |
+| 工具 | `createPath`、`parsePath`、`matchPath`、`matchRoutes`、`generatePath`、`resolvePath`、`createSearchParams`、`NavigationType` |
+
+scriptc 适配层（未改上游裁剪源码，全部由 `tools/publish/react-router-cli.mjs` 确定性注入）：
+
+- `web-url.ts`：纯 TS `URL` / `URLSearchParams` / `Headers` / `Response`。scriptc 是 AOT 静态编译器，裸标识符不查 `globalThis`，因此 React Router 源码中的 `new URL(...)`、`new URLSearchParams(...)` 必须显式导入；URL 解析直接复用 `@blitzts/dom` 导出的 `parseUrl`，percent 编解码也用纯字符运算实现，无宿主全局依赖。
+- `isBrowser()` 动态化：避免模块顶层求值在 `init()` 前冻结浏览器检测结果。
+- Blitz DOM 类型桥接：`BlitzWindow.document`、`BlitzDocument.querySelector`、`BlitzEvent` 与 `history.state` 的局部类型收窄，同时保留 React Router 公开的 `BeforeUnloadEvent` 回调签名。
+- 示例：`examples/react-router.tsx`（`BrowserRouter` + `Routes` + `Link` + `NavLink` + `useParams` + `useSearchParams` + `useNavigate` + `history.back()`），已纳入 `.rr-tsconfig.json` 严格类型校验。
+
+发布前需先发布带 `BlitzWindow.document` / `querySelector` / `parseUrl` 的 `@blitzts/dom@0.1.2`，再发布 `@blitzts/react-router@0.1.0`：
+
+```bash
+gh workflow run publish.yml -f version=0.1.2            # core 仓库，发布 @blitzts/dom
+gh workflow run publish-react-router.yml -f version=0.1.0  # react 仓库，发布 @blitzts/react-router
+```
