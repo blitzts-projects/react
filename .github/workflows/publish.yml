@@ -50,7 +50,7 @@ jobs:
           fi
           TARGET="${REGISTRY:-https://registry.npmjs.org/}"
           HOST="${TARGET#*://}"
-          HOST="${HOST%/}"
+          case "$HOST" in */) ;; *) HOST="$HOST/" ;; esac
           echo "//${HOST}:_authToken=${NPM_TOKEN}" > ~/.npmrc
       - name: Publish native TS packages by directory
         env:
