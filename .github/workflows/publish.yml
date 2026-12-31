@@ -52,6 +52,11 @@ jobs:
           HOST="${TARGET#*://}"
           case "$HOST" in */) ;; *) HOST="$HOST/" ;; esac
           echo "//${HOST}:_authToken=${NPM_TOKEN}" > ~/.npmrc
+      - name: Verify npm identity
+        env:
+          REGISTRY: ${{ inputs.registry }}
+        run: |
+          if [ -n "$REGISTRY" ]; then npm whoami --registry "$REGISTRY"; else npm whoami; fi
       - name: Publish native TS packages by directory
         env:
           SCOPE: ${{ inputs.scope }}
