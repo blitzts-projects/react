@@ -17,6 +17,10 @@ jobs:
       - name: Install converter dependencies
         run: npm install --no-audit --no-fund
       - name: Generate native TS npm packages and verify strictness
-        run: node tools/publish/cli.mjs
+        run: |
+          node tools/publish/react-core-cli.mjs
+          node tools/publish/react-dom-cli.mjs
       - name: Preview npm tarball contents
-        run: node tools/publish/cli.mjs --pack
+        run: |
+          node tools/publish/react-core-cli.mjs --pack
+          node tools/publish/react-dom-cli.mjs --pack

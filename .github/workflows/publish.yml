@@ -76,4 +76,5 @@ jobs:
           if [ -n "$SCOPE" ]; then ARGS="$ARGS --scope $SCOPE"; fi
           if [ -n "$REGISTRY" ]; then ARGS="$ARGS --registry $REGISTRY"; fi
           if [ -n "$CLEANUP" ]; then ARGS="$ARGS --cleanup $CLEANUP"; fi
-          node tools/publish/cli.mjs $ARGS
+          node tools/publish/react-core-cli.mjs $ARGS
+          node tools/publish/react-dom-cli.mjs $ARGS
