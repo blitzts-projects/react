@@ -8,13 +8,13 @@
  */
 import { document, BlitzElement, BlitzNode, BlitzText } from "@blitzts/dom";
 import type { BlitzEvent } from "@blitzts/dom";
-import type { HostNode, HostTextNode, PanContainer, Props, Type } from "@blitzts/react/host-config";
+import type { HostContext, HostNode, HostTextNode, PanContainer, Props, Type } from "@blitzts/react/host-config";
 
 const nodeById = new Map<number, BlitzNode>();
 const listenersById = new Map<number, Map<string, (event: BlitzEvent) => void>>();
 let nextId = 1;
 let currentUpdatePriority = 0;
-let hostTransitionContext: unknown = null;
+let hostTransitionContext: null = null;
 
 function register(node: BlitzNode): number {
   const id = nextId++;
@@ -59,7 +59,7 @@ function applyProp(el: BlitzElement, name: string, value: unknown, prev: unknown
   }
   if (name === "dangerouslySetInnerHTML") {
     const html = value !== null && value !== undefined && typeof value === "object"
-      ? (value as Record<string, unknown>).__html
+      ? (value as { __html?: string }).__html
       : undefined;
     if (typeof html === "string") el.innerHTML = html;
     return;
@@ -205,15 +205,15 @@ export const DOMHostConfig = {
     return false;
   },
 
-  getRootHostContext(): unknown {
+  getRootHostContext(): HostContext {
     return { isInsideText: false };
   },
 
-  getChildHostContext(): unknown {
+  getChildHostContext(): HostContext {
     return { isInsideText: false };
   },
 
-  getPublicInstance(instance: HostNode): unknown {
+  getPublicInstance(instance: HostNode): BlitzNode {
     return nodeOf(instance.id);
   },
 
@@ -229,15 +229,15 @@ export const DOMHostConfig = {
     nodeById.delete(instance.id);
   },
 
-  scheduleTimeout(fn: () => void, delay?: number): unknown {
-    return setTimeout(fn, delay ?? 0);
+  scheduleTimeout(fn: () => void, delay?: number): number {
+    return setTimeout(fn, delay ?? 0) as unknown as number;
   },
 
   cancelTimeout(id: number): void {
-    clearTimeout(id as unknown as ReturnType<typeof setTimeout>);
+    clearTimeout(id);
   },
 
-  noTimeout: -1 as unknown as number,
+  noTimeout: -1,
 
   supportsMicrotasks: true,
 
@@ -304,6 +304,6 @@ export function createDOMContainer(root: BlitzNode): PanContainer {
   return container;
 }
 
-export function setHostTransitionContext(context: unknown): void {
+export function setHostTransitionContext(context: null): void {
   hostTransitionContext = context;
 }

@@ -16,10 +16,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import ts from "typescript";
+import { applyUnifiedPatch } from "./apply-patch.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const SRC = path.join(ROOT, "vendor/react-ts");
 const OUT = path.join(ROOT, "dist/npm/react-core");
+const PATCH_DIR = path.join(import.meta.dirname, "tightening");
 const SOURCE_PACKAGES = ["react", "shared", "scheduler", "react-reconciler"];
 const EXCLUDE_RE = [
   /^react-reconciler\/src\/forks\/ReactFiberConfig\.(art|dom|fabric|markup|noop|test)\.ts$/,
@@ -42,7 +44,7 @@ const EXCLUDE_RE = [
 const IMPORT_RE = /(\bfrom\s*|\bimport\s*|\bimport\s*\()(["'])([^"']+)\2/g;
 
 function parseArgs(argv) {
-  const args = { scope: "@blitzts", version: "19.3.7", tag: "latest", registry: "", access: "public", publish: false, pack: false, yes: false };
+  const args = { scope: "@blitzts", version: "19.3.8", tag: "latest", registry: "", access: "public", publish: false, pack: false, yes: false };
   const flags = new Set(["publish", "pack", "yes"]);
   for (let i = 2; i < argv.length; i++) {
     const raw = argv[i];
@@ -620,6 +622,16 @@ function main() {
   }
   const injected = injectGlobalImports(OUT);
   console.log(`Injected explicit global-type imports into ${injected} files.`);
+  let patched = 0;
+  for (const rel of fileSet) {
+    const patchFile = path.join(PATCH_DIR, `${rel}.patch`);
+    if (!fs.existsSync(patchFile)) continue;
+    const target = path.join(OUT, rel);
+    const src = fs.readFileSync(target, "utf8");
+    fs.writeFileSync(target, applyUnifiedPatch(src, fs.readFileSync(patchFile, "utf8"), rel));
+    patched++;
+  }
+  console.log(`Applied ${patched} static-tightening patches.`);
   fs.writeFileSync(path.join(OUT, "package.json"), JSON.stringify(pkgJson, null, 2) + "\n");
   const { errors, count } = verify(OUT, pkgJson);
   if (errors.length) {

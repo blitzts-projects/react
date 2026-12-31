@@ -1,0 +1,121 @@
+--- a/react-reconciler/src/ReactFiberRoot.ts
++++ b/react-reconciler/src/ReactFiberRoot.ts
+@@ -13,59 +13,62 @@
+   element: unknown;
+   isDehydrated: boolean;
+ };
+-function FiberRootNode(this: FiberRoot, containerInfo: Container, hydrate: unknown, identifierPrefix: string,
++function createFiberRootNode(containerInfo: Container, identifierPrefix: string,
+   onUncaughtError: FiberRoot["onUncaughtError"], onCaughtError: FiberRoot["onCaughtError"],
+   onRecoverableError: FiberRoot["onRecoverableError"], onDefaultTransitionIndicator: FiberRoot["onDefaultTransitionIndicator"],
+-  formState: ReactFormState<unknown, unknown> | null, initialFiber: Fiber) {
+-  this.tag = ConcurrentRoot;
+-  this.containerInfo = containerInfo;
+-  this.pendingChildren = null;
+-  this.pingCache = null;
+-  this.timeoutHandle = noTimeout;
+-  this.cancelPendingCommit = null;
+-  this.suspendedCommitLanes = NoLanes;
+-  this.context = null;
+-  this.pendingContext = null;
+-  this.next = null;
+-  this.callbackNode = null;
+-  this.callbackPriority = NoLane;
+-  this.expirationTimes = createLaneMap(NoTimestamp);
+-  this.pendingLanes = NoLanes;
+-  this.suspendedLanes = NoLanes;
+-  this.pingedLanes = NoLanes;
+-  this.warmLanes = NoLanes;
+-  this.expiredLanes = NoLanes;
+-  this.indicatorLanes = NoLanes;
+-  this.errorRecoveryDisabledLanes = NoLanes;
+-  this.shellSuspendCounter = 0;
+-  this.entangledLanes = NoLanes;
+-  this.entanglements = createLaneMap(NoLanes);
+-  this.hiddenUpdates = createLaneMap(null);
+-  this.identifierPrefix = identifierPrefix;
+-  this.onUncaughtError = onUncaughtError;
+-  this.onCaughtError = onCaughtError;
+-  this.onRecoverableError = onRecoverableError;
+-  this.onDefaultTransitionIndicator = onDefaultTransitionIndicator;
+-  this.pendingIndicator = null;
+-  this.hydrationCallbacks = null;
+-  this.formState = formState;
+-  this.transitionTypes = null;
+-  this.pendingRevealThrottleCutoff = -1;
+-  this.suspenseThrottle = DEFAULT_SUSPENSE_THROTTLE_MS;
+-  this.pendingGestures = null;
+-  this.gestureClone = null;
+-  this.incompleteTransitions = new Map();
+-  this.current = initialFiber;
+-  this.transitionCallbacks = null;
+-  this.transitionLanes = createLaneMap(null);
+-  this.effectDuration = -0;
+-  this.passiveEffectDuration = -0;
+-  this.memoizedUpdaters = new Set();
++  formState: ReactFormState<unknown, unknown> | null, initialFiber: Fiber): FiberRoot {
+   const pendingUpdatersLaneMap: Array<Set<Fiber>> = [];
+-  this.pendingUpdatersLaneMap = pendingUpdatersLaneMap;
+   for (let i = 0; i < TotalLanes; i++) {
+     pendingUpdatersLaneMap.push(new Set());
+   }
++  const root: FiberRoot = {
++    tag: ConcurrentRoot,
++    containerInfo: containerInfo,
++    pendingChildren: null,
++    pingCache: null,
++    timeoutHandle: noTimeout,
++    cancelPendingCommit: null,
++    suspendedCommitLanes: NoLanes,
++    context: null,
++    pendingContext: null,
++    next: null,
++    callbackNode: null,
++    callbackPriority: NoLane,
++    expirationTimes: createLaneMap(NoTimestamp),
++    pendingLanes: NoLanes,
++    suspendedLanes: NoLanes,
++    pingedLanes: NoLanes,
++    warmLanes: NoLanes,
++    expiredLanes: NoLanes,
++    indicatorLanes: NoLanes,
++    errorRecoveryDisabledLanes: NoLanes,
++    shellSuspendCounter: 0,
++    entangledLanes: NoLanes,
++    entanglements: createLaneMap(NoLanes),
++    hiddenUpdates: createLaneMap<FiberRoot["hiddenUpdates"][number]>(null),
++    identifierPrefix: identifierPrefix,
++    onUncaughtError: onUncaughtError,
++    onCaughtError: onCaughtError,
++    onRecoverableError: onRecoverableError,
++    onDefaultTransitionIndicator: onDefaultTransitionIndicator,
++    pendingIndicator: null,
++    hydrationCallbacks: null,
++    formState: formState,
++    transitionTypes: null,
++    pendingRevealThrottleCutoff: -1,
++    suspenseThrottle: DEFAULT_SUSPENSE_THROTTLE_MS,
++    pendingGestures: null,
++    gestureClone: null,
++    incompleteTransitions: new Map(),
++    current: initialFiber,
++    transitionCallbacks: null,
++    transitionLanes: createLaneMap<FiberRoot["transitionLanes"][number]>(null),
++    effectDuration: -0,
++    passiveEffectDuration: -0,
++    memoizedUpdaters: new Set(),
++    pendingUpdatersLaneMap: pendingUpdatersLaneMap
++  };
++  return root;
+ }
+ export function createFiberRoot(containerInfo: Container, hydrate: boolean, initialChildren: ReactNodeList, hydrationCallbacks: null | SuspenseHydrationCallbacks, isStrictMode: boolean, identifierPrefix: string, formState: ReactFormState<unknown, unknown> | null, onUncaughtError: (error: unknown, errorInfo: {
+   readonly componentStack?: string | null | undefined;
+@@ -76,7 +79,7 @@
+   readonly componentStack?: string | null | undefined;
+ }) => void, onDefaultTransitionIndicator: () => void | (() => void), transitionCallbacks: null | TransitionTracingCallbacks): FiberRoot {
+   const uninitializedFiber = createHostRootFiber(isStrictMode);
+-  const root: FiberRoot = new (FiberRootNode as unknown as new (...args: Array<unknown>) => FiberRoot)(containerInfo, hydrate, identifierPrefix, onUncaughtError, onCaughtError, onRecoverableError, onDefaultTransitionIndicator, formState, uninitializedFiber) as FiberRoot;
++  const root: FiberRoot = createFiberRootNode(containerInfo, identifierPrefix, onUncaughtError, onCaughtError, onRecoverableError, onDefaultTransitionIndicator, formState, uninitializedFiber);
+   if (enableSuspenseCallback) {
+     root.hydrationCallbacks = hydrationCallbacks;
+   }

@@ -1,0 +1,106 @@
+--- a/react-reconciler/src/ReactFiberDevToolsHook.ts
++++ b/react-reconciler/src/ReactFiberDevToolsHook.ts
+@@ -8,9 +8,19 @@
+ import { enableProfilerTimer, enableSchedulingProfiler } from "../../shared/ReactFeatureFlags.ts";
+ import { DiscreteEventPriority, ContinuousEventPriority, DefaultEventPriority, IdleEventPriority } from "./ReactEventPriorities.ts";
+ import { ImmediatePriority as ImmediateSchedulerPriority, UserBlockingPriority as UserBlockingSchedulerPriority, NormalPriority as NormalSchedulerPriority, IdlePriority as IdleSchedulerPriority, log, unstable_setDisableYieldValue } from "./Scheduler.ts";
+-var __REACT_DEVTOOLS_GLOBAL_HOOK__: unknown;
+-let rendererID: unknown = null;
+-let injectedHook: unknown = null;
++type DevToolsHook = {
++  isDisabled?: boolean;
++  supportsFiber?: boolean;
++  checkDCE?: boolean;
++  inject: (internals: Object) => number;
++  onCommitFiberRoot?: (rendererID: number | null, root: FiberRoot, priority: number | undefined, didError: boolean) => void;
++  onPostCommitFiberRoot?: (rendererID: number | null, root: FiberRoot) => void;
++  onCommitFiberUnmount?: (rendererID: number | null, fiber: Fiber) => void;
++  setStrictMode?: (rendererID: number | null, strict: boolean) => void;
++};
++var __REACT_DEVTOOLS_GLOBAL_HOOK__: DevToolsHook | undefined;
++let rendererID: number | null = null;
++let injectedHook: DevToolsHook | null = null;
+ let injectedProfilingHooks: DevToolsProfilingHooks | null = null;
+ let hasLoggedError = false;
+ export const isDevToolsPresent = typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ !== "undefined";
+@@ -19,20 +29,20 @@
+     return false;
+   }
+   const hook = __REACT_DEVTOOLS_GLOBAL_HOOK__;
+-  if ((hook! as { isDisabled?: unknown }).isDisabled) {
++  if (hook.isDisabled) {
+     return true;
+   }
+-  if (!(hook! as { supportsFiber?: unknown }).supportsFiber) {
++  if (!hook.supportsFiber) {
+     
+     return true;
+   }
+   try {
+-    rendererID = (hook! as { inject: (...args: Array<unknown>) => unknown }).inject(internals);
++    rendererID = hook.inject(internals);
+     injectedHook = hook;
+   } catch (err) {
+     
+   }
+-  if ((hook! as Record<string, unknown>).checkDCE) {
++  if (hook.checkDCE) {
+     return true;
+   } else {
+     return false;
+@@ -42,7 +52,7 @@
+   
+ }
+ export function onCommitRoot(root: FiberRoot, eventPriority: EventPriority) {
+-  if (injectedHook && typeof (injectedHook as Record<string, unknown>).onCommitFiberRoot === "function") {
++  if (injectedHook && typeof injectedHook.onCommitFiberRoot !== undefined) {
+     try {
+       const didError = (root.current.flags & DidCapture) === DidCapture;
+       if (enableProfilerTimer) {
+@@ -64,9 +74,9 @@
+             schedulerPriority = NormalSchedulerPriority;
+             break;
+         }
+-        (injectedHook as { onCommitFiberRoot: (...args: Array<unknown>) => unknown }).onCommitFiberRoot(rendererID, root, schedulerPriority, didError);
++        injectedHook.onCommitFiberRoot!(rendererID, root, schedulerPriority, didError);
+       } else {
+-        (injectedHook as { onCommitFiberRoot: (...args: Array<unknown>) => unknown }).onCommitFiberRoot(rendererID, root, undefined, didError);
++        injectedHook.onCommitFiberRoot!(rendererID, root, undefined, didError);
+       }
+     } catch (err) {
+       
+@@ -74,18 +84,18 @@
+   }
+ }
+ export function onPostCommitRoot(root: FiberRoot) {
+-  if (injectedHook && typeof (injectedHook as DynamicValue).onPostCommitFiberRoot === "function") {
++  if (injectedHook && typeof injectedHook.onPostCommitFiberRoot !== undefined) {
+     try {
+-      (injectedHook as { onPostCommitFiberRoot: (...args: Array<unknown>) => unknown }).onPostCommitFiberRoot(rendererID, root);
++      injectedHook.onPostCommitFiberRoot!(rendererID, root);
+     } catch (err) {
+       
+     }
+   }
+ }
+ export function onCommitUnmount(fiber: Fiber) {
+-  if (injectedHook && typeof (injectedHook as DynamicValue).onCommitFiberUnmount === "function") {
++  if (injectedHook && typeof injectedHook.onCommitFiberUnmount !== undefined) {
+     try {
+-      (injectedHook as { onCommitFiberUnmount: (...args: Array<unknown>) => unknown }).onCommitFiberUnmount(rendererID, fiber);
++      injectedHook.onCommitFiberUnmount!(rendererID, fiber);
+     } catch (err) {
+       
+     }
+@@ -95,9 +105,9 @@
+   if (typeof log === "function") {
+     (unstable_setDisableYieldValue as (value: boolean) => unknown)(newIsStrictMode);
+   }
+-  if (injectedHook && typeof (injectedHook as DynamicValue).setStrictMode === "function") {
++  if (injectedHook && typeof injectedHook.setStrictMode !== undefined) {
+     try {
+-      (injectedHook as { setStrictMode: (...args: Array<unknown>) => unknown }).setStrictMode(rendererID, newIsStrictMode);
++      injectedHook.setStrictMode!(rendererID, newIsStrictMode);
+     } catch (err) {
+       
+     }

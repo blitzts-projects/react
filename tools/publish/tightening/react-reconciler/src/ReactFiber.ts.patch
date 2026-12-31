@@ -1,0 +1,65 @@
+--- a/react-reconciler/src/ReactFiber.ts
++++ b/react-reconciler/src/ReactFiber.ts
+@@ -9,7 +9,7 @@
+ import type { ViewTransitionState } from "./ReactFiberViewTransitionComponent.ts";
+ import type { TracingMarkerInstance } from "./ReactFiberTracingMarkerComponent.ts";
+ import { supportsResources, supportsSingletons, isHostHoistableType, isHostSingletonType } from "./ReactFiberConfig.ts";
+-import { enableProfilerTimer, enableScopeAPI, enableLegacyHidden, enableTransitionTracing, enableObjectFiber, enableViewTransition, enableSuspenseyImages, enableOptimisticKey } from "../../shared/ReactFeatureFlags.ts";
++import { enableProfilerTimer, enableScopeAPI, enableLegacyHidden, enableTransitionTracing, enableViewTransition, enableSuspenseyImages, enableOptimisticKey } from "../../shared/ReactFeatureFlags.ts";
+ import { NoFlags, Placement, StaticMask } from "./ReactFiberFlags.ts";
+ import { ClassComponent, HostRoot, HostComponent, HostText, HostPortal, HostHoistable, HostSingleton, ForwardRef, Fragment, Mode, ContextProvider, ContextConsumer, Profiler, SuspenseComponent, SuspenseListComponent, DehydratedFragment, FunctionComponent, MemoComponent, SimpleMemoComponent, LazyComponent, ScopeComponent, OffscreenComponent, LegacyHiddenComponent, TracingMarkerComponent, Throw, ViewTransitionComponent, ActivityComponent } from "./ReactWorkTags.ts";
+ import { getComponentNameFromOwner } from "./getComponentNameFromFiber.ts";
+@@ -26,44 +26,6 @@
+ export type { Fiber };
+ let hasBadMapPolyfill;
+ 
+-function FiberNode(this: Fiber, tag: WorkTag, pendingProps: unknown, key: ReactKey, mode: TypeOfMode) {
+-  this.tag = tag;
+-  this.key = key;
+-  this.elementType = null;
+-  this.type = null;
+-  this.stateNode = null;
+-  this.return = null;
+-  this.child = null;
+-  this.sibling = null;
+-  this.index = 0;
+-  this.ref = null;
+-  this.refCleanup = null;
+-  this.pendingProps = pendingProps;
+-  this.memoizedProps = null;
+-  this.updateQueue = null;
+-  this.updateQueueState = null;
+-  this.updateQueueShared = null;
+-  this.functionComponentUpdateQueue = null;
+-  this.memoizedState = null;
+-  this.dependencies = null;
+-  this.mode = mode;
+-  this.flags = NoFlags;
+-  this.subtreeFlags = NoFlags;
+-  this.deletions = null;
+-  this.lanes = NoLanes;
+-  this.childLanes = NoLanes;
+-  this.alternate = null;
+-  if (enableProfilerTimer) {
+-    this.actualDuration = -0;
+-    this.actualStartTime = -1.1;
+-    this.selfBaseDuration = -0;
+-    this.treeBaseDuration = -0;
+-  }
+-  
+-}
+-function createFiberImplClass(tag: WorkTag, pendingProps: unknown, key: ReactKey, mode: TypeOfMode): Fiber {
+-  return new (FiberNode as unknown as { new (tag: WorkTag, pendingProps: unknown, key: ReactKey, mode: TypeOfMode): Fiber })(tag, pendingProps, key, mode);
+-}
+ function createFiberImplObject(tag: WorkTag, pendingProps: unknown, key: ReactKey, mode: TypeOfMode): Fiber {
+   const fiber: Fiber = {
+     elementType: null,
+@@ -102,7 +64,7 @@
+   
+   return fiber;
+ }
+-const createFiber = enableObjectFiber ? createFiberImplObject : createFiberImplClass;
++const createFiber = createFiberImplObject;
+ function shouldConstruct(Component: Function) {
+   const prototype = Component.prototype;
+   return !!(prototype && prototype.isReactComponent);

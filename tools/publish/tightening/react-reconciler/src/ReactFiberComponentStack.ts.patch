@@ -1,0 +1,11 @@
+--- a/react-reconciler/src/ReactFiberComponentStack.ts
++++ b/react-reconciler/src/ReactFiberComponentStack.ts
+@@ -49,7 +49,7 @@
+     } while (node);
+     return info;
+   } catch (x) {
+-    return "\nError generating stack: " + (x as Record<string, unknown>).message + "\n" + (x as Record<string, unknown>).stack;
++    return "\nError generating stack: " + (x as Error).message + "\n" + (x as Error).stack;
+   }
+ }
+ function describeFunctionComponentFrameWithoutLineNumber(fn: Function): string {

@@ -1,0 +1,121 @@
+--- a/react-reconciler/src/ReactFiberHooks.ts
++++ b/react-reconciler/src/ReactFiberHooks.ts
+@@ -59,11 +59,23 @@
+ let didWarnAboutAsyncClientComponent;
+ let didWarnAboutUseFormState;
+ 
++export type HookQueue = {
++  pending?: unknown;
++  next?: unknown;
++  lanes?: unknown;
++  dispatch?: unknown;
++  lastRenderedReducer?: unknown;
++  lastRenderedState?: unknown;
++  getSnapshot?: unknown;
++  subscribe?: unknown;
++  state?: unknown;
++  action?: unknown;
++};
+ export type Hook = {
+   memoizedState: unknown;
+   baseState: unknown;
+   baseQueue: Update<unknown, unknown> | null;
+-  queue: unknown;
++  queue: HookQueue | null;
+   next: Hook | null;
+ };
+ type EffectInstance = {
+@@ -292,7 +304,7 @@
+     while (hook !== null) {
+       const queue = hook.queue;
+       if (queue !== null) {
+-        (queue! as Record<string, unknown>).pending = null;
++        queue.pending = null;
+       }
+       hook = hook.next;
+     }
+@@ -451,18 +463,18 @@
+     currentlyRenderingFiber!.functionComponentUpdateQueue = updateQueue;
+   }
+   updateQueue.memoCache = (memoCache as MemoCache | null);
+-  let data: Array<unknown> = (memoCache as { data: Array<unknown> }).data[(memoCache as { index: number }).index] as Array<unknown>;
++  let data: Array<unknown> = memoCache.data[memoCache.index];
+   if (data === undefined || false) {
+     const fresh: Array<unknown> = [];
+     for (let i = 0; i < size; i++) {
+       fresh.push(REACT_MEMO_CACHE_SENTINEL);
+     }
+-    (memoCache as { data: Array<unknown> }).data[(memoCache as { index: number }).index] = fresh;
++    memoCache.data[memoCache.index] = fresh;
+     data = fresh;
+   } else if (data.length !== size) {
+     
+   }
+-  (memoCache as { index: number }).index = ((memoCache as { index: number }).index + 1);
++  memoCache.index = memoCache.index + 1;
+   return data;
+ }
+ function basicStateReducer(state: unknown, action: unknown): unknown {
+@@ -509,9 +521,9 @@
+   if (queue === null) {
+     throw new Error("Should have a queue. You are likely calling Hooks conditionally, " + "which is not allowed. (https://react.dev/link/invalid-hook-call)");
+   }
+-  (queue! as Record<string, unknown>).lastRenderedReducer = reducer;
++  queue.lastRenderedReducer = reducer;
+   let baseQueue = hook.baseQueue;
+-  const pendingQueue = (queue! as Record<string, unknown>).pending;
++  const pendingQueue = queue.pending;
+   if (pendingQueue !== null) {
+     if (baseQueue !== null) {
+       const baseFirst = baseQueue.next;
+@@ -521,7 +533,7 @@
+     }
+     
+     current.baseQueue = (baseQueue = pendingQueue as Update<unknown, unknown> | null);
+-    (queue! as Record<string, unknown>).pending = null;
++    queue.pending = null;
+   }
+   const baseState = hook.baseState;
+   if (baseQueue === null) {
+@@ -665,12 +677,12 @@
+     hook.memoizedState = newState;
+     hook.baseState = newBaseState;
+     hook.baseQueue = newBaseQueueLast;
+-    (queue! as Record<string, unknown>).lastRenderedState = newState;
++    queue.lastRenderedState = newState;
+   }
+   if (baseQueue === null) {
+-    (queue! as Record<string, unknown>).lanes = intersectLanes(((queue! as Record<string, unknown>).lanes as number), getLanesUpdatedDuringRender());
++    queue.lanes = intersectLanes((queue.lanes as number), getLanesUpdatedDuringRender());
+   }
+-  const dispatch: Dispatch<A> = (queue! as Record<string, unknown>).dispatch as Dispatch<A>;
++  const dispatch: Dispatch<A> = queue.dispatch as Dispatch<A>;
+   return (([hook.memoizedState, dispatch] as S) as [S, Dispatch<A>]);
+ }
+ function rerenderReducer<S, I, A>(reducer: (arg0: S, arg1: A) => S, initialArg: I, init?: (arg0: I) => S): [S, Dispatch<A>] {
+@@ -679,12 +691,12 @@
+   if (queue === null) {
+     throw new Error("Should have a queue. You are likely calling Hooks conditionally, " + "which is not allowed. (https://react.dev/link/invalid-hook-call)");
+   }
+-  (queue! as Record<string, unknown>).lastRenderedReducer = reducer;
+-  const dispatch: Dispatch<A> = (queue! as Record<string, unknown>).dispatch as Dispatch<A>;
+-  const lastRenderPhaseUpdate = (queue! as Record<string, unknown>).pending;
++  queue.lastRenderedReducer = reducer;
++  const dispatch: Dispatch<A> = queue.dispatch as Dispatch<A>;
++  const lastRenderPhaseUpdate = queue.pending;
+   let newState = hook.memoizedState;
+   if (lastRenderPhaseUpdate !== null) {
+-    (queue! as Record<string, unknown>).pending = null;
++    queue.pending = null;
+     const firstRenderPhaseUpdate = (lastRenderPhaseUpdate! as Record<string, unknown>).next;
+     let update = firstRenderPhaseUpdate;
+     do {
+@@ -714,7 +726,7 @@
+     if (hook.baseQueue === null) {
+       hook.baseState = newState;
+     }
+-    (queue! as Record<string, unknown>).lastRenderedState = newState;
++    queue.lastRenderedState = newState;
+     const current = currentlyRenderingFiber!.alternate;
+     if (current !== null) {
+       current.lanes = mergeLanes(current.lanes, renderLanes);

@@ -1,0 +1,38 @@
+--- a/react-reconciler/src/ReactChildFiber.ts
++++ b/react-reconciler/src/ReactChildFiber.ts
+@@ -228,7 +228,7 @@
+   };
+   function createChild(returnFiber: Fiber, newChild: unknown, lanes: Lanes): Fiber | null {
+     if (typeof newChild === "string" && newChild !== "" || typeof newChild === "number" || typeof newChild === "bigint") {
+-      const created = createFiberFromText("" + newChild, returnFiber.mode, lanes);
++      const created = createFiberFromText("" + (newChild as string | number | bigint), returnFiber.mode, lanes);
+       created.return = returnFiber;
+       
+       return created;
+@@ -287,7 +287,7 @@
+       if (key !== null) {
+         return null;
+       }
+-      return updateTextNode(returnFiber, oldFiber, "" + newChild, lanes);
++      return updateTextNode(returnFiber, oldFiber, "" + (newChild as string | number | bigint), lanes);
+     }
+     if (typeof newChild === "object" && newChild !== null) {
+       switch ((newChild as Record<string, unknown>).$$typeof) {
+@@ -347,7 +347,7 @@
+   function updateFromMap(existingChildren: Map<string | number | ReactOptimisticKey, Fiber>, returnFiber: Fiber, newIdx: number, newChild: unknown, lanes: Lanes): Fiber | null {
+     if (typeof newChild === "string" && newChild !== "" || typeof newChild === "number" || typeof newChild === "bigint") {
+       const matchedFiber = existingChildren.get(newIdx) || null;
+-      return updateTextNode(returnFiber, matchedFiber, "" + newChild, lanes);
++      return updateTextNode(returnFiber, matchedFiber, "" + (newChild as string | number | bigint), lanes);
+     }
+     if (typeof newChild === "object" && newChild !== null) {
+       switch ((newChild as Record<string, unknown>).$$typeof) {
+@@ -775,7 +775,7 @@
+       throwOnInvalidObjectType(returnFiber, newChild);
+     }
+     if (typeof newChild === "string" && newChild !== "" || typeof newChild === "number" || typeof newChild === "bigint") {
+-      return placeSingleChild(reconcileSingleTextNode(returnFiber, currentFirstChild, "" + newChild, lanes));
++      return placeSingleChild(reconcileSingleTextNode(returnFiber, currentFirstChild, "" + (newChild as string | number | bigint), lanes));
+     }
+     
+     return deleteRemainingChildren(returnFiber, currentFirstChild);

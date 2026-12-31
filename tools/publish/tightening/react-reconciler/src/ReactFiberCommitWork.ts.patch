@@ -1,0 +1,148 @@
+--- a/react-reconciler/src/ReactFiberCommitWork.ts
++++ b/react-reconciler/src/ReactFiberCommitWork.ts
+@@ -1,3 +1,26 @@
++type ProfilerStateLike = {
++  effectDuration: number;
++  passiveEffectDuration: number;
++};
++type ViewTransitionPropsLike = {
++  default?: import("../../shared/ReactTypes.ts").ViewTransitionClass | null | undefined;
++  update?: import("../../shared/ReactTypes.ts").ViewTransitionClass | null | undefined;
++};
++type ClassInstanceLike = {
++  componentWillUnmount?: () => unknown;
++};
++type HoistableInstanceLike = {
++  ownerDocument: unknown;
++};
++type TracingMarkerStateLike = {
++  transitions: Set<Transition> | null;
++  pendingBoundaries: unknown;
++  aborts: unknown;
++  name: string | null;
++};
++type SuspenseStateLike = {
++  dehydrated: unknown;
++};
+ import type { ChildSet, HostNode, PanContainer, ViewTransitionClass } from "../../BlitztsGlobals.ts";
+ import type { Instance, TextInstance, ActivityInstance, SuspenseInstance, Container, HoistableRoot, FormInstance, Props, SuspendedState } from "./ReactFiberConfig.ts";
+ import type { Fiber, FiberRoot } from "./ReactInternalTypes.ts";
+@@ -168,7 +191,7 @@
+         if ((flags & Snapshot) !== NoFlags) {
+           if (supportsMutation) {
+             const root = finishedWork.stateNode;
+-            clearContainer(((root as Record<string, unknown>).containerInfo as PanContainer));
++            clearContainer(((root as FiberRoot).containerInfo as PanContainer));
+           }
+         }
+         break;
+@@ -287,7 +310,7 @@
+           if (enableProfilerTimer && enableProfilerCommitHooks) {
+             (profilerInstance as { effectDuration: number }).effectDuration += bubbleNestedEffectDurations(prevProfilerEffectDuration);
+           }
+-          commitProfilerUpdate(finishedWork, current, commitStartTime, ((profilerInstance as Record<string, unknown>).effectDuration as number));
++          commitProfilerUpdate(finishedWork, current, commitStartTime, (profilerInstance as ProfilerStateLike).effectDuration);
+         } else {
+           recursivelyTraverseLayoutEffects(finishedRoot, finishedWork, committedLanes);
+         }
+@@ -572,7 +595,7 @@
+           const prevMutationContext = pushMutationContext();
+           const prevUpdate = inUpdateViewTransition;
+           const props = fiber.memoizedProps;
+-          inUpdateViewTransition = getViewTransitionClassName((((props as Record<string, unknown>).default as ViewTransitionClass | null | undefined) as import("../../shared/ReactTypes.ts").ViewTransitionClass | null | undefined), (((props as Record<string, unknown>).update as ViewTransitionClass | null | undefined) as import("../../shared/ReactTypes.ts").ViewTransitionClass | null | undefined)) !== "none";
++          inUpdateViewTransition = getViewTransitionClassName((props as ViewTransitionPropsLike).default, (props as ViewTransitionPropsLike).update) !== "none";
+           hideOrUnhideAllChildren(fiber, isHidden);
+           inUpdateViewTransition = prevUpdate;
+           popMutationContext(prevMutationContext);
+@@ -633,7 +656,7 @@
+         if (enableViewTransition) {
+           const prevUpdate = inUpdateViewTransition;
+           const props = fiber.memoizedProps;
+-          inUpdateViewTransition = getViewTransitionClassName((((props as Record<string, unknown>).default as ViewTransitionClass | null | undefined) as import("../../shared/ReactTypes.ts").ViewTransitionClass | null | undefined), (((props as Record<string, unknown>).update as ViewTransitionClass | null | undefined) as import("../../shared/ReactTypes.ts").ViewTransitionClass | null | undefined)) !== "none";
++          inUpdateViewTransition = getViewTransitionClassName((props as ViewTransitionPropsLike).default, (props as ViewTransitionPropsLike).update) !== "none";
+           hideOrUnhideNearestPortals(fiber, isHidden);
+           inUpdateViewTransition = prevUpdate;
+           return;
+@@ -873,7 +896,7 @@
+         if (!offscreenSubtreeWasHidden) {
+           safelyDetachRef(deletedFiber, nearestMountedAncestor);
+           const instance = deletedFiber.stateNode;
+-          if (typeof (instance as Record<string, unknown>).componentWillUnmount === "function") {
++          if (typeof (instance as ClassInstanceLike).componentWillUnmount === "function") {
+             safelyCallComponentWillUnmount(deletedFiber, nearestMountedAncestor, instance);
+           }
+         }
+@@ -1477,7 +1500,7 @@
+           const prevUpdate = inUpdateViewTransition;
+           const isViewTransitionEligible = enableViewTransition && includesOnlyViewTransitionEligibleLanes(lanes);
+           const props = finishedWork.memoizedProps;
+-          inUpdateViewTransition = isViewTransitionEligible && getViewTransitionClassName((((props as Record<string, unknown>).default as ViewTransitionClass | null | undefined) as import("../../shared/ReactTypes.ts").ViewTransitionClass | null | undefined), (((props as Record<string, unknown>).update as ViewTransitionClass | null | undefined) as import("../../shared/ReactTypes.ts").ViewTransitionClass | null | undefined)) !== "none";
++          inUpdateViewTransition = isViewTransitionEligible && getViewTransitionClassName((props as ViewTransitionPropsLike).default, (props as ViewTransitionPropsLike).update) !== "none";
+           recursivelyTraverseMutationEffects(root, finishedWork, lanes);
+           commitReconciliationEffects(finishedWork, lanes);
+           if (isViewTransitionEligible) {
+@@ -1716,7 +1739,7 @@
+       {
+         safelyDetachRef(finishedWork, finishedWork.return);
+         const instance = finishedWork.stateNode;
+-        if (typeof (instance as Record<string, unknown>).componentWillUnmount === "function") {
++        if (typeof (instance as ClassInstanceLike).componentWillUnmount === "function") {
+           safelyCallComponentWillUnmount(finishedWork, finishedWork.return, instance);
+         }
+         recursivelyTraverseDisappearLayoutEffects(finishedWork, layoutEffectTraversalFlags);
+@@ -1860,7 +1883,7 @@
+         if (supportsResources) {
+           const instance = finishedWork.stateNode;
+           if (finishedWork.memoizedState === null && instance !== null && !offscreenSubtreeIsHidden) {
+-            mountHoistable(getHoistableRoot((instance! as Record<string, unknown>).ownerDocument), finishedWork.type, instance);
++            mountHoistable(getHoistableRoot((instance! as HoistableInstanceLike).ownerDocument), finishedWork.type, instance);
+           }
+         }
+         recursivelyTraverseReappearLayoutEffects(finishedRoot, finishedWork, layoutEffectTraversalFlags);
+@@ -1879,7 +1902,7 @@
+           if (enableProfilerTimer && enableProfilerCommitHooks) {
+             (profilerInstance as { effectDuration: number }).effectDuration += bubbleNestedEffectDurations(prevProfilerEffectDuration);
+           }
+-          commitProfilerUpdate(finishedWork, current, commitStartTime, ((profilerInstance as Record<string, unknown>).effectDuration as number));
++          commitProfilerUpdate(finishedWork, current, commitStartTime, (profilerInstance as ProfilerStateLike).effectDuration);
+         } else {
+           recursivelyTraverseReappearLayoutEffects(finishedRoot, finishedWork, layoutEffectTraversalFlags);
+         }
+@@ -1997,12 +2020,13 @@
+ }
+ function commitTracingMarkerPassiveMountEffect(finishedWork: Fiber) {
+   const instance = finishedWork.stateNode;
+-  if ((instance as Record<string, unknown>).transitions !== null && (instance as Record<string, unknown>).pendingBoundaries === null) {
+-    addMarkerCompleteCallbackToPendingTransition((finishedWork.memoizedProps as { name: string }).name, ((instance as Record<string, unknown>).transitions as Set<Transition>));
+-    (instance as Record<string, unknown>).transitions = null;
+-    (instance as Record<string, unknown>).pendingBoundaries = null;
+-    (instance as Record<string, unknown>).aborts = null;
+-    (instance as Record<string, unknown>).name = null;
++  const marker = instance as TracingMarkerStateLike;
++  if (marker.transitions !== null && marker.pendingBoundaries === null) {
++    addMarkerCompleteCallbackToPendingTransition((finishedWork.memoizedProps as { name: string }).name, marker.transitions);
++    marker.transitions = null;
++    marker.pendingBoundaries = null;
++    marker.aborts = null;
++    marker.name = null;
+   }
+ }
+ export function commitPassiveMountEffects(root: FiberRoot, finishedWork: Fiber, committedLanes: Lanes, committedTransitions: Array<Transition> | null, renderEndTime: number): void {
+@@ -2118,7 +2142,7 @@
+           if (enableProfilerTimer && enableProfilerCommitHooks) {
+             (profilerInstance as { passiveEffectDuration: number }).passiveEffectDuration += bubbleNestedEffectDurations(prevProfilerEffectDuration);
+           }
+-          commitProfilerPostCommit(finishedWork, finishedWork.alternate, commitStartTime, ((profilerInstance as Record<string, unknown>).passiveEffectDuration as number));
++          commitProfilerPostCommit(finishedWork, finishedWork.alternate, commitStartTime, (profilerInstance as ProfilerStateLike).passiveEffectDuration);
+         } else {
+           recursivelyTraversePassiveMountEffects(finishedRoot, finishedWork, committedLanes, committedTransitions, endTime);
+         }
+@@ -2736,7 +2760,7 @@
+               reason: "suspense",
+               name: (current.memoizedProps as { name: string }).name || null
+             };
+-            if (current.memoizedState === null || (current.memoizedState as Record<string, unknown>).dehydrated === null) {
++            if (current.memoizedState === null || (current.memoizedState as SuspenseStateLike).dehydrated === null) {
+               abortParentMarkerTransitionsForDeletedFiber(offscreenFiber, abortReason, transitions, instance, true);
+               if (nearestMountedAncestor !== null) {
+                 abortParentMarkerTransitionsForDeletedFiber(nearestMountedAncestor, abortReason, transitions, instance, false);
