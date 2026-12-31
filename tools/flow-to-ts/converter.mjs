@@ -70,22 +70,34 @@ function flowTypeToTs(node) {
       if (name === "$FlowFixMe" || name === "$ExpectError" || name === "Object" || name === "Function") {
         return tsUnknown();
       }
-      if (name === "$ReadOnly" || name === "$Exact" || name === "$Shape") {
-        const inner = node.typeParameters?.params?.[0] ? flowTypeToTs(node.typeParameters.params[0]) : tsUnknown();
-        return name === "$Shape" ? { type: "TSPartialType", typeAnnotation: inner } : inner;
+      const typeArgs = node.typeParameters?.params ?? [];
+      const tsRef = (typeName, params) => ({
+        type: "TSTypeReference",
+        typeName: { type: "Identifier", name: typeName },
+        typeParameters: params.length ? { type: "TSTypeParameterInstantiation", params } : null,
+      });
+      if (name === "$ReadOnly" && typeArgs[0]) return tsRef("Readonly", [flowTypeToTs(typeArgs[0])]);
+      if (name === "$Exact" && typeArgs[0]) return flowTypeToTs(typeArgs[0]);
+      if (name === "$Shape" && typeArgs[0]) return tsRef("Partial", [flowTypeToTs(typeArgs[0])]);
+      if (name === "$NonMaybeType" && typeArgs[0]) return tsRef("NonNullable", [flowTypeToTs(typeArgs[0])]);
+      if (name === "$Keys" && typeArgs[0]) {
+        return { type: "TSTypeOperator", operator: "keyof", typeAnnotation: flowTypeToTs(typeArgs[0]) };
       }
-      if (name === "$Keys" && node.typeParameters?.params?.[0]) {
-        return { type: "TSTypeOperator", operator: "keyof", typeAnnotation: flowTypeToTs(node.typeParameters.params[0]) };
-      }
-      if (name === "$Values" && node.typeParameters?.params?.[0]) {
-        const inner = flowTypeToTs(node.typeParameters.params[0]);
+      if (name === "$Values" && typeArgs[0]) {
+        const inner = flowTypeToTs(typeArgs[0]);
         return { type: "TSIndexedAccessType", objectType: inner, indexType: { type: "TSTypeOperator", operator: "keyof", typeAnnotation: inner } };
       }
-      if (name === "$NonMaybeType" && node.typeParameters?.params?.[0]) {
-        return flowTypeToTs(node.typeParameters.params[0]);
+      if (name === "$PropertyType" && typeArgs[0] && typeArgs[1]) {
+        return { type: "TSIndexedAccessType", objectType: flowTypeToTs(typeArgs[0]), indexType: flowTypeToTs(typeArgs[1]) };
       }
-      if (name === "Iterable" || name === "$ReadOnlyArray") {
-        const inner = node.typeParameters?.params?.[0] ? flowTypeToTs(node.typeParameters.params[0]) : tsUnknown();
+      if (name === "$ElementType" && typeArgs[0] && typeArgs[1]) {
+        return { type: "TSIndexedAccessType", objectType: flowTypeToTs(typeArgs[0]), indexType: flowTypeToTs(typeArgs[1]) };
+      }
+      if (name === "$ReadOnlyArray") {
+        return tsRef("ReadonlyArray", typeArgs.map(flowTypeToTs));
+      }
+      if (name === "Iterable") {
+        const inner = typeArgs[0] ? flowTypeToTs(typeArgs[0]) : tsUnknown();
         return { type: "TSArrayType", elementType: inner };
       }
       const typeName = convertNode(node.id);
@@ -107,9 +119,15 @@ function flowTypeToTs(node) {
     case "TupleTypeAnnotation":
       return { type: "TSTupleType", elementTypes: node.types.map(flowTypeToTs) };
     case "ObjectTypeAnnotation": {
+      const spreads = [];
       const members = [];
       for (const prop of node.properties ?? []) {
-        if (prop.type === "ObjectTypeSpreadProperty") continue;
+        // Flow `{...A, ...B, x: T}` is an intersection `A & B & {x: T}`.
+        // Dropping spreads emptied types like `FiberRoot` to `{}`.
+        if (prop.type === "ObjectTypeSpreadProperty") {
+          spreads.push(flowTypeToTs(prop.argument));
+          continue;
+        }
         members.push(flowTypeToTs(prop));
       }
       for (const indexer of node.indexers ?? []) {
@@ -117,20 +135,35 @@ function flowTypeToTs(node) {
       }
       for (const call of node.callProperties ?? []) {
         const fn = flowTypeToTs(call.value);
-        members.push({ type: "TSCallSignatureDeclaration", parameters: fn.parameters, typeAnnotation: fn.typeAnnotation, typeParameters: fn.typeParameters });
+        members.push({ type: "TSCallSignatureDeclaration", parameters: fn.parameters, typeAnnotation: wrapType(fn.typeAnnotation), typeParameters: fn.typeParameters });
       }
-      return { type: "TSTypeLiteral", members };
+      const literal = { type: "TSTypeLiteral", members };
+      if (spreads.length === 0) return literal;
+      return { type: "TSIntersectionType", types: members.length ? [...spreads, literal] : spreads };
     }
     case "ObjectTypeProperty": {
       const key = convertNode(node.key);
-      const kind = node.kind === "get" || node.kind === "set" ? node.kind : "init";
+      const method = Boolean(node.method);
+      const readonly = node.variance?.kind === "plus";
+      const value = flowTypeToTs(node.value);
+      if (method && value.type === "TSFunctionType") {
+        return {
+          type: "TSMethodSignature",
+          key,
+          computed: Boolean(node.computed),
+          optional: Boolean(node.optional),
+          typeParameters: value.typeParameters,
+          parameters: value.parameters,
+          typeAnnotation: value.typeAnnotation,
+        };
+      }
       return {
-        type: kind === "init" ? "TSPropertySignature" : "TSMethodSignature",
+        type: "TSPropertySignature",
         key,
         computed: Boolean(node.computed),
         optional: Boolean(node.optional),
-        kind,
-        typeAnnotation: wrapType(flowTypeToTs(node.value)),
+        readonly,
+        typeAnnotation: wrapType(value),
       };
     }
     case "ObjectTypeIndexer": {
@@ -186,15 +219,29 @@ function flowTypeToTs(node) {
       };
     }
     case "DeclareFunction": {
-      const out = {
+      // Hermes keeps the signature in `id.typeAnnotation`, not on the node.
+      const fn = node.id?.typeAnnotation?.typeAnnotation;
+      const params = (fn?.params ?? node.params ?? []).map((p, idx) => {
+        const name = p.name ? convertNode(p.name) : { type: "Identifier", name: `arg${idx}` };
+        name.optional = Boolean(p.optional);
+        name.typeAnnotation = wrapType(flowTypeToTs(p.typeAnnotation));
+        return name;
+      });
+      if (fn?.rest) {
+        const name = fn.rest.name ? convertNode(fn.rest.name) : { type: "Identifier", name: "args" };
+        name.typeAnnotation = wrapType({ type: "TSArrayType", elementType: flowTypeToTs(fn.rest.typeAnnotation) });
+        params.push({ type: "RestElement", argument: name });
+      }
+      const returnType = fn?.returnType ?? node.returnType;
+      const typeParams = fn?.typeParameters ?? node.typeParameters;
+      return {
         type: "TSDeclareFunction",
         declare: true,
-        id: convertNode(node.id),
-        params: (node.params ?? []).map(convertNode),
-        returnType: node.returnType ? wrapType(flowTypeToTs(node.returnType)) : null,
-        typeParameters: node.typeParameters ? flowTypeToTs(node.typeParameters) : null,
+        id: { type: "Identifier", name: node.id.name },
+        params,
+        returnType: returnType ? wrapType(flowTypeToTs(returnType)) : null,
+        typeParameters: typeParams ? flowTypeToTs(typeParams) : null,
       };
-      return out;
     }
     case "DeclareVariable":
       return {

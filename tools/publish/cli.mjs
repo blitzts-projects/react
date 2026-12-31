@@ -25,7 +25,7 @@ import { convertFlowToTs } from "../flow-to-ts/converter.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const UPSTREAM_COMMIT = "599f5cd";
-const VERSION = "19.3.1";
+const VERSION = "19.3.3";
 
 const SOURCE_PACKAGES = [
   "react",
@@ -204,6 +204,61 @@ const ReactDOMSharedInternals: ReactDOMInternals = {
 export default ReactDOMSharedInternals;
 `;
 
+function patch(fileMap, key, from, to, applied) {
+  const text = fileMap.get(key);
+  if (text === undefined) return;
+  if (!text.includes(from)) throw new Error(`scriptc fix no longer matches: ${key}`);
+  fileMap.set(key, text.replaceAll(from, to));
+  if (!applied.includes(key)) applied.push(key);
+}
+
+const FLOW_GLOBALS = `/** Flow builtin and feature-flag globals referenced by facebook/react sources. */
+export {};
+declare global {
+  type ConsoleTask = unknown;
+  const __EXPERIMENTAL__: boolean;
+  const __PROFILE__: boolean;
+  type React$Key = string | number;
+  type React$ElementType = string | ((...args: unknown[]) => unknown);
+  type React$Element<C> = {
+    $$typeof: symbol;
+    type: C;
+    key: React$Key | null;
+    props: unknown;
+  };
+  type React$Portal = {
+    $$typeof: symbol;
+    children: React$Node;
+    containerInfo: unknown;
+    implementation: unknown;
+    key: React$Key | null;
+  };
+  type React$Node =
+    | React$Element<unknown>
+    | React$Portal
+    | string
+    | number
+    | boolean
+    | bigint
+    | null
+    | undefined
+    | Iterable<React$Node>;
+  type React$RefSetter<I> = (instance: I | null) => void;
+  type React$ElementConfig<C> = unknown;
+  type React$ElementRef<C> = unknown;
+  type EventListenerOptionsOrUseCapture = boolean | AddEventListenerOptions;
+  type TimeoutID = ReturnType<typeof setTimeout>;
+  type mixin$Animatable = unknown;
+  type $ReadOnlyMap<K, V> = ReadonlyMap<K, V>;
+  type CallSite = { getFileName(): string | null; getLineNumber(): number | null };
+  namespace React {
+    type Context<T> = { $$typeof: symbol; Provider: unknown; Consumer: unknown; _currentValue: T };
+    type RefSetter<I> = React$RefSetter<I>;
+    type ElementRef<C> = React$ElementRef<C>;
+  }
+}
+`;
+
 function applyScriptcFixes(fileMap) {
   const applied = [];
   const fiberConfig = "react-reconciler/src/ReactFiberConfig.ts";
@@ -227,6 +282,26 @@ function applyScriptcFixes(fileMap) {
     fileMap.set("shared/ReactDOMSharedInternals.ts", DOM_INTERNALS);
     applied.push("shared/ReactDOMSharedInternals.ts");
   }
+  // React 19 ref callbacks may return a cleanup function; the upstream Flow
+  // type still says `void`, which scriptc rejects as SC1090 when its result is
+  // assigned to `refCleanup`. Give the callback its actual return type and
+  // guard the assignment so `void` is never read as a value.
+  patch(
+    fileMap,
+    "react-reconciler/src/ReactInternalTypes.ts",
+    "ref: null | ((handle: unknown) => void) & {",
+    "ref: null | ((handle: unknown) => (() => void) | void) & {",
+    applied,
+  );
+  patch(
+    fileMap,
+    "react-reconciler/src/ReactFiberCommitEffects.ts",
+    "finishedWork.refCleanup = ref(instanceToUse);",
+    "const cleanup = ref(instanceToUse);\n          finishedWork.refCleanup = typeof cleanup === 'function' ? cleanup : null;",
+    applied,
+  );
+  fileMap.set("shared/BlitztsGlobals.ts", FLOW_GLOBALS);
+  patch(fileMap, "react/index.ts", "export type ElementType", 'import "./shared/BlitztsGlobals.ts";\nexport type ElementType', applied);
   return applied;
 }
 
@@ -305,6 +380,7 @@ function verifyPackage(dir, pkgJson, outRoot) {
   }
   checkTargets(pkgJson.exports, "exports");
   if (pkgJson.main && !fs.existsSync(path.join(dir, pkgJson.main))) errors.push(`main: missing ${pkgJson.main}`);
+  if (pkgJson.scriptc?.source !== true) errors.push("package.json: missing \"scriptc\": { \"source\": true }");
   return { errors, fileCount: tsFiles.length };
 }
 
@@ -440,6 +516,7 @@ function main() {
       type: "module",
       main: "./index.ts",
       types: "./index.ts",
+      scriptc: { source: true },
       exports: buildExports(target, inputRoot, outRoot),
       files: ["LICENSE", "README.md", "**/*.ts"],
       sideEffects: false,
