@@ -9,10 +9,10 @@
  * Build & run:
  *   scriptc build counter.tsx --ffi ffi.json -o counter && ./counter
  *
- * Note: scriptc drains microtasks/timers only when the program exits, so state
- * updates triggered from a synthetic click are committed synchronously with
- * flushSync here. Host event loops that drain microtasks per tick can rely on
- * React's normal async scheduling.
+ * The host adapter sets React's event priority inside each DOM event listener,
+ * so onClick handlers use normal (async) React scheduling without flushSync.
+ * Timers here stand in for the host event loop's ticks, which drain microtasks
+ * between clicks.
  */
 import { createElement, useState } from "@blitzts/react";
 import { createRoot, flushSync } from "@blitzts/react-dom";
@@ -55,22 +55,25 @@ if (body !== null) {
   console.log("initial:", textOf("value"), "pixels:", pixelCount());
 
   const inc = document.getElementById("inc");
-  if (inc === null) throw new Error("missing #inc");
-  flushSync(() => inc.click());
-  console.log("after inc:", textOf("value"), "pixels:", pixelCount());
-
-  flushSync(() => inc.click());
-  console.log("after inc x2:", textOf("value"), "pixels:", pixelCount());
-
   const dec = document.getElementById("dec");
-  if (dec === null) throw new Error("missing #dec");
-  flushSync(() => dec.click());
-  console.log("after dec:", textOf("value"), "pixels:", pixelCount());
-
   const reset = document.getElementById("reset");
-  if (reset === null) throw new Error("missing #reset");
-  flushSync(() => reset.click());
-  console.log("after reset:", textOf("value"), "pixels:", pixelCount());
+  if (inc === null || dec === null || reset === null) throw new Error("missing buttons");
 
-  document.savePng("counter.png");
+  setTimeout(() => { inc.click(); }, 0);
+  setTimeout(() => {
+    console.log("after inc:", textOf("value"), "pixels:", pixelCount());
+    inc.click();
+  }, 5);
+  setTimeout(() => {
+    console.log("after inc x2:", textOf("value"), "pixels:", pixelCount());
+    dec.click();
+  }, 10);
+  setTimeout(() => {
+    console.log("after dec:", textOf("value"), "pixels:", pixelCount());
+    reset.click();
+  }, 15);
+  setTimeout(() => {
+    console.log("after reset:", textOf("value"), "pixels:", pixelCount());
+    document.savePng("counter.png");
+  }, 20);
 }

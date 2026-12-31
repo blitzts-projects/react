@@ -3,7 +3,7 @@
   "private": true,
   "dependencies": {
     "@blitzts/dom": "0.1.1",
-    "@blitzts/react": "19.3.8",
-    "@blitzts/react-dom": "19.3.8"
+    "@blitzts/react": "19.3.10",
+    "@blitzts/react-dom": "19.3.10"
   }
 }

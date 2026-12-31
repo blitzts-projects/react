@@ -13,6 +13,27 @@ import type { HostContext, HostNode, HostTextNode, PanContainer, Props, Type } f
 const nodeById = new Map<number, BlitzNode>();
 const listenersById = new Map<number, Map<string, (event: BlitzEvent) => void>>();
 let nextId = 1;
+// Event priorities mirror ReactEventPriorities (SyncLane / InputContinuousLane / DefaultLane).
+// The reconciler calls resolveUpdatePriority() during dispatch; without setting it per
+// event, requestUpdateLane() returns NoLane (0) and state updates are silently dropped.
+const DiscreteEventPriority = 2;
+const ContinuousEventPriority = 4;
+const DefaultEventPriority = 16;
+const DISCRETE_EVENTS = new Set([
+  "click", "dblclick", "mousedown", "mouseup", "keydown", "keyup", "keypress",
+  "submit", "change", "reset", "contextmenu", "focusin", "focusout",
+  "pointerdown", "pointerup", "touchstart", "touchend", "dragstart", "dragend", "drop",
+  "compositionstart", "compositionend", "beforeinput", "select",
+]);
+const CONTINUOUS_EVENTS = new Set([
+  "mousemove", "mouseover", "mouseout", "pointermove", "pointerover", "pointerout",
+  "scroll", "wheel", "touchmove", "drag", "dragover", "dragenter", "dragleave", "input",
+]);
+function priorityForEvent(name: string): number {
+  if (DISCRETE_EVENTS.has(name)) return DiscreteEventPriority;
+  if (CONTINUOUS_EVENTS.has(name)) return ContinuousEventPriority;
+  return DefaultEventPriority;
+}
 let currentUpdatePriority = 0;
 let hostTransitionContext: null = null;
 
@@ -76,7 +97,15 @@ function applyProp(el: BlitzElement, name: string, value: unknown, prev: unknown
       el.removeEventListener(eventName, old);
     }
     if (typeof value === "function") {
-      const listener = (event: BlitzEvent): void => { (value as (e: unknown) => void)(event); };
+      const listener = (event: BlitzEvent): void => {
+        const prevPriority = currentUpdatePriority;
+        currentUpdatePriority = priorityForEvent(eventName);
+        try {
+          (value as (e: unknown) => void)(event);
+        } finally {
+          currentUpdatePriority = prevPriority;
+        }
+      };
       map.set(eventName, listener);
       el.addEventListener(eventName, listener);
     } else {
