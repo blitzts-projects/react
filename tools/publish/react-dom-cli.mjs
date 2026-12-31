@@ -19,7 +19,7 @@ const OUT = path.join(ROOT, "dist/npm/react-dom");
 const FILES = ["client.ts", "host-config.ts", "index.ts"];
 
 function parseArgs(argv) {
-  const args = { scope: "@blitzts", version: "19.3.8", tag: "latest", registry: "", access: "public", publish: false, pack: false, yes: false };
+  const args = { scope: "@blitzts", version: "19.3.9", tag: "latest", registry: "", access: "public", publish: false, pack: false, yes: false };
   const flags = new Set(["publish", "pack", "yes"]);
   for (let i = 2; i < argv.length; i++) {
     const raw = argv[i];
