@@ -1,7 +1,7 @@
 --- a/react-reconciler/src/ReactFiberBeginWork.ts
 +++ b/react-reconciler/src/ReactFiberBeginWork.ts
 @@ -1,3 +1,14 @@
-+type ForwardRefType = {
++type ForwardRefType = ((props: unknown) => unknown) & {
 +  render: (props: unknown, ref: unknown) => unknown;
 +};
 +type MemoComponentType = {

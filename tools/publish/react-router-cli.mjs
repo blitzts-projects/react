@@ -121,10 +121,37 @@ const PATCHES = [
     from: "globalHistory.state",
     to: "getHistoryStateObject(globalHistory)",
   },
+  // scriptc rejects `null!` in a `number` slot; model the history index as
+  // nullable and normalize at each use site.
   {
     file: "lib/router/history.ts",
-    from: "    let state = getHistoryStateObject(globalHistory) || { idx: null };\n    return state.idx;",
-    to: "    let state = getHistoryStateObject(globalHistory) || { idx: null };\n    return state.idx!;",
+    from: "  function getIndex(): number {\n    let state = getHistoryStateObject(globalHistory) || { idx: null };\n    return state.idx;\n  }",
+    to: "  function getIndex(): number | null {\n    let state = getHistoryStateObject(globalHistory);\n    return state !== null ? state.idx : null;\n  }",
+  },
+  {
+    file: "lib/router/history.ts",
+    from: "  let index = getIndex()!;",
+    to: "  let index = getIndex();",
+  },
+  {
+    file: "lib/router/history.ts",
+    from: "    let delta = nextIndex == null ? null : nextIndex - index;",
+    to: "    let delta = nextIndex == null ? null : nextIndex - (index ?? 0);",
+  },
+  {
+    file: "lib/router/history.ts",
+    from: "    index = nextIndex;",
+    to: "    index = nextIndex != null ? nextIndex : index;",
+  },
+  {
+    file: "lib/router/history.ts",
+    from: "    index = getIndex() + 1;",
+    to: "    index = (getIndex() ?? 0) + 1;",
+  },
+  {
+    file: "lib/router/history.ts",
+    from: "    index = getIndex();",
+    to: "    index = getIndex() ?? 0;",
   },
   // Keep the standard React Router `BeforeUnloadEvent` callback signature while
   // bridging to BlitzWindow's lighter BlitzEvent dispatch.
@@ -154,6 +181,217 @@ const PATCHES = [
     file: "lib/hooks.tsx",
     from: "      if (isBrowser) {",
     to: "      if (isBrowser()) {",
+  },
+  // scriptc's `tsc-ts` types JSON.parse() as unknown and has no globalThis.MouseEvent.
+  {
+    file: "react.ts",
+    from: "MouseEvent<HTMLAnchorElement, globalThis.MouseEvent>",
+    to: "MouseEvent<HTMLAnchorElement, unknown>",
+  },
+  {
+    file: "lib/errors.ts",
+    from: "let parsed = JSON.parse(digest.slice(28));",
+    to: "let parsed = JSON.parse(digest.slice(28)) as Record<string, unknown>;",
+  },
+  {
+    file: "lib/errors.ts",
+    from: "        return parsed;",
+    to: "        return parsed as { status: number; statusText: string; location: string; reloadDocument: boolean; replace: boolean; };",
+  },
+  {
+    file: "lib/errors.ts",
+    from: "let parsed = JSON.parse(digest.slice(40));",
+    to: "let parsed = JSON.parse(digest.slice(40)) as Record<string, unknown>;",
+  },
+  {
+    file: "lib/components.tsx",
+    from: "navigate(JSON.parse(jsonPath), {",
+    to: "navigate(JSON.parse(jsonPath) as To, {",
+  },
+  {
+    file: "lib/hooks.tsx",
+    from: "JSON.parse(routePathnamesJson),",
+    to: "JSON.parse(routePathnamesJson) as string[],",
+  },
+  // `tsc-ts` rejects `<>` when jsxFragmentFactory resolves to a symbol; lower
+  // only the fragment wrapper to createElement(Fragment, ...) while keeping JSX.
+  {
+    file: "lib/components.tsx",
+    from: "return <>{toRender}</>;",
+    to: "return createElement(Fragment, null, toRender);",
+  },
+  {
+    file: "lib/dom/lib.tsx",
+    from: "    return shouldPrefetch && !isAbsolute ? (\n      <>\n        {link}\n        <PrefetchPageLinks page={href} />\n      </>\n    ) : (\n      link\n    );",
+    to: "    return shouldPrefetch && !isAbsolute\n      ? createElement(Fragment, null, link, createElement(PrefetchPageLinks, { page: href }))\n      : link;",
+  },
+  {
+    file: "lib/hooks.tsx",
+    from: "    devInfo = (\n      <>\n        <p>💿 Hey developer 👋</p>\n        <p>\n          You can provide a way better UX than this when your app throws errors\n          by providing your own <code style={codeStyles}>ErrorBoundary</code> or{\" \"}\n          <code style={codeStyles}>errorElement</code> prop on your route.\n        </p>\n      </>\n    );",
+    to: "    devInfo = createElement(\n      Fragment,\n      null,\n      <p>💿 Hey developer 👋</p>,\n      <p>\n        You can provide a way better UX than this when your app throws errors\n        by providing your own <code style={codeStyles}>ErrorBoundary</code> or{\" \"}\n        <code style={codeStyles}>errorElement</code> prop on your route.\n      </p>,\n    );",
+  },
+  {
+    file: "lib/hooks.tsx",
+    from: "  return (\n    <>\n      <h2>Unexpected Application Error!</h2>\n      <h3 style={{ fontStyle: \"italic\" }}>{message}</h3>\n      {stack ? <pre style={preStyles}>{stack}</pre> : null}\n      {devInfo}\n    </>\n  );",
+    to: "  return createElement(\n    Fragment,\n    null,\n    <h2>Unexpected Application Error!</h2>,\n    <h3 style={{ fontStyle: \"italic\" }}>{message}</h3>,\n    stack ? <pre style={preStyles}>{stack}</pre> : null,\n    devInfo,\n  );",
+  },
+  // scriptc cannot extend a namespace member (`React.Component`), cross-package
+  // classes, or generic base classes. Provide a local Component base class that
+  // implements the minimal React class-component protocol (updater injection +
+  // prototype.isReactComponent detected by the reconciler).
+  {
+    file: "react.ts",
+    from: "export const Component = Runtime.Component as unknown as {\n  new <P = unknown, S = unknown>(props: P, context?: unknown): ComponentInstance<P, S>;\n};",
+    to: "export interface ReactClassUpdater {\n  enqueueSetState(instance: unknown, partialState: unknown, callback?: unknown): void;\n  enqueueForceUpdate(instance: unknown, callback?: unknown): void;\n}\nconst noopUpdater: ReactClassUpdater = {\n  enqueueSetState(): void {},\n  enqueueForceUpdate(): void {},\n};\nexport class Component<P = unknown, S = unknown> {\n  props: P;\n  state!: S;\n  context!: unknown;\n  refs!: unknown;\n  updater!: ReactClassUpdater;\n  constructor(props: P, context?: unknown, updater?: ReactClassUpdater) {\n    this.props = props;\n    this.context = context;\n    this.refs = {};\n    this.updater = updater !== undefined ? updater : noopUpdater;\n  }\n  get isReactComponent(): object { return {}; }\n  setState(partialState: unknown, callback?: unknown): void {\n    this.updater.enqueueSetState(this, partialState, callback);\n  }\n  forceUpdate(callback?: unknown): void {\n    this.updater.enqueueForceUpdate(this, callback);\n  }\n  render(): ReactNode { return null; }\n}",
+  },
+  {
+    file: "lib/components.tsx",
+    from: "class AwaitErrorBoundary extends React.Component<",
+    to: "class AwaitErrorBoundary extends Component<",
+  },
+  {
+    file: "lib/hooks.tsx",
+    from: "export class RenderErrorBoundary extends React.Component<",
+    to: "export class RenderErrorBoundary extends Component<",
+  },
+  {
+    file: "lib/components.tsx",
+    from: "class AwaitErrorBoundary extends Component<\n  AwaitErrorBoundaryProps,\n  AwaitErrorBoundaryState\n> {",
+    to: "class AwaitErrorBoundary extends Component {\n  declare props: AwaitErrorBoundaryProps;\n  declare state: AwaitErrorBoundaryState;",
+  },
+  {
+    file: "lib/hooks.tsx",
+    from: "export class RenderErrorBoundary extends Component<\n  RenderErrorBoundaryProps,\n  RenderErrorBoundaryState\n> {",
+    to: "export class RenderErrorBoundary extends Component {\n  declare props: RenderErrorBoundaryProps;\n  declare state: RenderErrorBoundaryState;",
+  },
+  {
+    file: "lib/router/history.ts",
+    from: "/**\n * Creates a Location object with a unique key from the given Path\n */",
+    to: "function readLocationKey(value: unknown): string {\n  if (typeof value !== \"string\" && value !== null) {\n    const k = (value as unknown as Record<string, unknown>)[\"key\"];\n    if (typeof k === \"string\") return k;\n  }\n  return \"\";\n}\n\n/**\n * Creates a Location object with a unique key from the given Path\n */",
+  },
+  {
+    file: "lib/router/history.ts",
+    from: "key: (to && (to as Location).key) || key || createKey(),",
+    to: "key: readLocationKey(to) || key || createKey(),",
+  },
+  {
+    file: "lib/router/history.ts",
+    from: "let { pathname, search, hash } = maskedLocation || window.location;",
+    to: "let base = maskedLocation ?? {\n      pathname: window.location.pathname,\n      search: window.location.search,\n      hash: window.location.hash,\n    };\n    let { pathname, search, hash } = base;",
+  },
+  {
+    file: "lib/router/history.ts",
+    from: "isLocation(to) ? to :",
+    to: "typeof to !== \"string\" && to !== null ? (to as unknown as Location) :",
+  },
+  {
+    file: "lib/router/history.ts",
+    from: "isLocation(to)\n      ? to\n      : createLocation(history.location, to, state);",
+    to: "typeof to !== \"string\" && to !== null\n      ? (to as unknown as Location)\n      : createLocation(history.location, to, state);",
+  },
+  {
+    file: "lib/context.ts",
+    from: "React.ComponentProps<typeof AwaitContext.Provider>",
+    to: "Record<string, unknown>",
+  },
+  {
+    file: "web-url.ts",
+    from: "    else this.entriesList[i][1] += \", \" + value;",
+    to: "    else {\n      const entry = this.entriesList[i];\n      this.entriesList[i] = [entry[0], entry[1] + \", \" + value];\n    }",
+  },
+  // scriptc infers object spread as a fixed `{ hash?, pathname?, search? }`
+  // layout, dropping the trailing state/key/mask fields. Narrow each property
+  // explicitly so the constructed Location has a static, complete layout.
+  {
+    file: "lib/router/history.ts",
+    from: `export function createLocation(
+  current: string | Location,
+  to: To,
+  state: unknown = null,
+  key?: string,
+  mask?: Path,
+): Readonly<Location> {
+  let location: Readonly<Location> = {
+    pathname: typeof current === "string" ? current : current.pathname,
+    search: "",
+    hash: "",
+    ...(typeof to === "string" ? parsePath(to) : to),
+    state,
+    // TODO: This could be cleaned up.  push/replace should probably just take
+    // full Locations now and avoid the need to run through this flow at all
+    // But that's a pretty big refactor to the current test suite so going to
+    // keep as is for the time being and just let any incoming keys take precedence
+    key: readLocationKey(to) || key || createKey(),
+    mask,
+  };
+  return location;
+}`,
+    to: `export function createLocation(
+  current: string | Location,
+  to: unknown,
+  state: unknown = null,
+  key?: string,
+  mask?: Path,
+): Readonly<Location> {
+  let parsedPathname: string | undefined;
+  let parsedSearch: string | undefined;
+  let parsedHash: string | undefined;
+  if (typeof to === "string") {
+    const parsed = parsePath(to);
+    parsedPathname = parsed.pathname;
+    parsedSearch = parsed.search;
+    parsedHash = parsed.hash;
+  } else if (to !== null && typeof to === "object") {
+    const parsed = to as Record<string, unknown>;
+    if (typeof parsed["pathname"] === "string") parsedPathname = parsed["pathname"];
+    if (typeof parsed["search"] === "string") parsedSearch = parsed["search"];
+    if (typeof parsed["hash"] === "string") parsedHash = parsed["hash"];
+  }
+  let location: Readonly<Location> = {
+    pathname: parsedPathname !== undefined
+      ? parsedPathname
+      : typeof current === "string" ? current : current.pathname,
+    search: parsedSearch !== undefined ? parsedSearch : "",
+    hash: parsedHash !== undefined ? parsedHash : "",
+    state,
+    key: readLocationKey(to) || key || createKey(),
+    mask,
+  };
+  return location;
+}`,
+  },
+  // A `Path` has no `key`; do not cast it to `Location`. Always build a full
+  // Location through createLocation so scriptc's layout check stays satisfied.
+  {
+    file: "lib/router/history.ts",
+    from: `  function push(to: Location | To, state?: unknown) {
+    action = Action.Push;
+    let location = typeof to !== "string" && to !== null
+      ? (to as unknown as Location)
+      : createLocation(history.location, to, state);
+    if (validateLocation) validateLocation(location, to);`,
+    to: `  function push(to: unknown, state?: unknown) {
+    action = Action.Push;
+    let location = createLocation(history.location, to, state);
+    if (validateLocation) validateLocation(location, to as To);`,
+  },
+  {
+    file: "lib/router/history.ts",
+    from: `  function replace(to: To, state?: unknown) {
+    action = Action.Replace;
+    let location = typeof to !== "string" && to !== null
+      ? (to as unknown as Location)
+      : createLocation(history.location, to, state);`,
+    to: `  function replace(to: To, state?: unknown) {
+    action = Action.Replace;
+    let location = createLocation(history.location, to, state);`,
+  },
+  // `element.type` is a function component at runtime; scriptc rejects
+  // function->object casts used only for an invariant error message.
+  {
+    file: "lib/components.tsx",
+    from: 'typeof element.type === "string" ? element.type : (element.type as { name?: string }).name',
+    to: 'typeof element.type === "string" ? element.type : "<component>"',
   },
 ];
 
@@ -240,6 +478,68 @@ function tightenAny(text, file) {
   return out;
 }
 
+/** Lower `<Context.Provider ...>` JSX to `createElement(Context, ...)`.
+ *  React's runtime sets `context.Provider = context`, so passing the context
+ *  object itself is equivalent and avoids scriptc's function-field check on
+ *  createContext()'s result. */
+function lowerContextProviders(text, file) {
+  const kind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  let out = text;
+  for (let round = 0; round < 8; round++) {
+    const ast = ts.createSourceFile(file, out, ts.ScriptTarget.Latest, true, kind);
+    const targets = [];
+    function visit(n) {
+      if (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n)) {
+        const opening = ts.isJsxElement(n) ? n.openingElement : n;
+        const tag = opening.tagName;
+        if (ts.isPropertyAccessExpression(tag) && tag.name.text === "Provider") {
+          targets.push({ node: n, opening, base: tag.expression.getText(ast) });
+          return;
+        }
+      }
+      ts.forEachChild(n, visit);
+    }
+    visit(ast);
+    if (targets.length === 0) break;
+    for (let i = targets.length - 1; i >= 0; i--) {
+      const { node, opening, base } = targets[i];
+      const props = [];
+      for (const a of opening.attributes.properties) {
+        if (ts.isJsxAttribute(a)) {
+          const name = a.name.text;
+          const init = a.initializer;
+          const value = init === undefined
+            ? "true"
+            : ts.isJsxExpression(init)
+              ? (init.expression ? init.expression.getText(ast) : "undefined")
+              : init.getText(ast);
+          props.push(name + ": " + value);
+        } else if (ts.isJsxSpreadAttribute(a)) {
+          props.push("..." + a.expression.getText(ast));
+        }
+      }
+      const propsText = props.length === 0 ? "null" : "{ " + props.join(", ") + " }";
+      const children = [];
+      if (ts.isJsxElement(node)) {
+        for (const c of node.children) {
+          if (ts.isJsxText(c)) {
+            const s = c.text.trim();
+            if (s.length > 0) children.push(JSON.stringify(s));
+          } else if (ts.isJsxExpression(c)) {
+            if (c.expression) children.push(c.expression.getText(ast));
+          } else {
+            children.push(c.getText(ast));
+          }
+        }
+      }
+      const replacement = "createElement(" + base + ", " + propsText +
+        (children.length > 0 ? ", " + children.join(", ") : "") + ")";
+      out = out.slice(0, node.getStart(ast)) + replacement + out.slice(node.getEnd());
+    }
+  }
+  return out;
+}
+
 function prependImport(text, line) {
   if (text.startsWith("// ")) {
     const nl = text.indexOf("\n");
@@ -267,7 +567,7 @@ function patchSource(text, file, errors) {
   // Classic JSX (`jsx: "react"`, `jsxFactory: "createElement"`) requires the
   // factory/fragment bindings in scope for every .tsx module.
   if (file.endsWith(".tsx")) {
-    const line = `import { createElement, Fragment } from "${reactPath}";`;
+    const line = `import { createElement, Fragment, Component } from "${reactPath}";`;
     if (!text.includes(line)) text = prependImport(text, line);
   }
 
@@ -298,6 +598,7 @@ function patchSource(text, file, errors) {
     }
     text = text.replaceAll(patch.from, patch.to);
   }
+  if (file.endsWith(".tsx")) text = lowerContextProviders(text, file);
   if (file !== "web-url.ts") {
     const shims = neededWebShims(text, file);
     if (shims.length > 0) {

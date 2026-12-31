@@ -521,7 +521,7 @@ export function resolveUpdatePriority(): number {  if (activeHostConfig !== null
  return currentUpdatePriority; }
 export function restoreRootViewTransitionName(_a0: unknown): unknown { return null; }
 export function restoreViewTransitionName(_a0: unknown, _a1: unknown): unknown { return null; }
-export function scheduleMicrotask(fn: () => void): void { queueMicrotask(fn); }
+export function scheduleMicrotask(fn: () => void): void { fn(); }
 export function scheduleTimeout(fn: () => void, delay?: number): unknown {
   if (activeHostConfig !== null) {
     const schedule = activeHostConfig.scheduleTimeout;

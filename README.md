@@ -183,7 +183,29 @@ scriptc 适配层（未改上游裁剪源码，全部由 `tools/publish/react-ro
 - Blitz DOM 类型桥接：`BlitzWindow.document`、`BlitzDocument.querySelector`、`BlitzEvent` 与 `history.state` 的局部类型收窄，同时保留 React Router 公开的 `BeforeUnloadEvent` 回调签名。
 - 示例：`examples/react-router.tsx`（`BrowserRouter` + `Routes` + `Link` + `NavLink` + `useParams` + `useSearchParams` + `useNavigate` + `history.back()`），已纳入 `.rr-tsconfig.json` 严格类型校验。
 
-发布前需先发布带 `BlitzWindow.document` / `querySelector` / `parseUrl` 的 `@blitzts/dom@0.1.2`，再发布 `@blitzts/react-router@0.1.0`：
+### scriptc 0.6.1 原生端到端实测
+
+使用同 rev Blitz `c3884a0` 编译的 `libblitz_capi.a`（158 个 C ABI 绑定）与 scriptc 0.6.1，对 `examples/react-router.tsx` 执行 `coverage` / `build` 并运行原生二进制：
+
+- coverage：**15681 条语句中 15677 条静态编译（99%）**，0 blockers，27 个 checked-dynamic slots。
+- 原生输出：
+
+```text
+initial: http://localhost/ Home
+after link click: http://localhost/users/42?tab=posts User 42/users/42?tab=postspostsSettingsHome
+after back: http://localhost/ Home
+```
+
+为通过 scriptc 的静态布局与运行时检查，额外落地以下适配（均由生成器确定性注入）：
+
+- `ReactChildren.forEachChildren`：用递归数组遍历替换 `mapChildren`，绕开 scriptc 对嵌套数组 children 的槽推断限制。
+- `ReactStartTransition.ts`：把 thenable cast 移入 `typeof returnValue === "object" && returnValue !== null` 分支，避免 `undefined` 进入 object 槽。
+- 调度入口同步化：scriptc 0.6.1 本身支持 `queueMicrotask` 与 `setTimeout`（含事件回调内排队与嵌套调用，都会在同步块结束后 drain），但 React 的「微任务 → Scheduler 回调 → 渲染」两级异步链在 Blitz native 的 C ABI 事件回调下不会在当前交互内落地。因此把 `ReactFiberConfig.ts` 的 `scheduleMicrotask` 与 `Scheduler.ts` 的 `schedulePerformWorkUntilDeadline` 改为同步执行，保留 `supportsMicrotasks = true` 与 `dom-adapter/host-config.ts` 不变；事件与 `popstate` 后 React 自动刷新，无需调用方手动 `flushSync`。
+- `createLocation` / `push` / `replace`：字段级 narrow 构造完整 `Location`，避免对象展开被推断成只含 `pathname/search/hash` 的三字段布局，也避免把 `Path` 直接 cast 为带 `key` 的 `Location`。
+- `createRoutesFromChildren` 的 `invariant` 文案：避免在 `element.type` 为函数组件时做 function→object cast。
+- `SyntheticEvent.preventDefault` / `stopPropagation` 与 `@blitzts/dom` 的 `BlitzEvent` 对应字段改为实例函数字段，避免 scriptc 将接口方法调用静态绑定到 `BlitzEvent.prototype`。
+
+发布前需先发布带 `BlitzWindow.document` / `querySelector` / `parseUrl` 与静态布局 `BlitzEvent` 的 `@blitzts/dom@0.1.2`，再发布 `@blitzts/react-router@0.1.0`：
 
 ```bash
 gh workflow run publish.yml -f version=0.1.2            # core 仓库，发布 @blitzts/dom

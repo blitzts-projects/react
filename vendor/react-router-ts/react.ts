@@ -48,8 +48,8 @@ export interface SyntheticEvent<T = unknown, E = unknown> {
   target: EventTarget | null;
   currentTarget: Element | null;
   defaultPrevented: boolean;
-  preventDefault(): void;
-  stopPropagation(): void;
+  preventDefault: () => void;
+  stopPropagation: () => void;
   nativeEvent: E;
 }
 export type MouseEvent<T = unknown, E = unknown> = SyntheticEvent<T, E> & {
@@ -67,8 +67,8 @@ export type PointerEvent<T = unknown, E = unknown> = MouseEvent<T, E>;
 export type EventHandler<E> = (event: E) => void;
 
 export interface Context<T> {
-  Provider: (props: { value: T; children?: ReactNode }) => JSX.Element;
-  Consumer: (props: { children: (value: T) => ReactNode }) => JSX.Element;
+  Provider: unknown;
+  Consumer: unknown;
   displayName?: string;
 }
 
@@ -114,7 +114,11 @@ export const startTransition = Runtime.startTransition;
 export const memo = Runtime.memo as unknown as <P>(component: ComponentType<P>) => ComponentType<P>;
 export const lazy = Runtime.lazy as unknown as <T>(load: () => Promise<{ default: T }>) => T;
 
-export const createContext = Runtime.createContext as unknown as <T>(defaultValue: T) => Context<T>;
+export function createContext<T>(defaultValue: unknown): Context<T> {
+  // ReactContext<T>.Provider is the context object itself (Provider === context),
+  // so `createElement(context, ...)` is the canonical Provider element.
+  return Runtime.createContext(defaultValue);
+}
 export const Component = Runtime.Component as unknown as {
   new <P = unknown, S = unknown>(props: P, context?: unknown): ComponentInstance<P, S>;
 };

@@ -44,12 +44,13 @@ export function startTransition(scope: () => void, options?: StartTransitionOpti
     }
     // Cast to a thenable record: scriptc cannot narrow `.then` reads across
     // the union of scope() return values.
-    const thenable = returnValue as unknown as {
-      then: (onFulfilled: unknown, onRejected: unknown) => void | undefined;
-    };
-    if (typeof returnValue === "object" && returnValue !== null && typeof thenable.then === "function") {
-      
-      thenable.then(noop, reportGlobalError);
+    if (typeof returnValue === "object" && returnValue !== null) {
+      const thenable = returnValue as unknown as {
+        then: (onFulfilled: unknown, onRejected: unknown) => void | undefined;
+      };
+      if (typeof thenable.then === "function") {
+        thenable.then(noop, reportGlobalError);
+      }
     }
   } catch (error) {
     reportGlobalError(error);

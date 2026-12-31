@@ -394,6 +394,30 @@ function rewriteForStaticLayout(code, rel) {
   if (rel === "react/src/ReactChildren.ts") {
     code = code.replace("      const iterableChildren: Iterable<React$Node> & {\n        entries: unknown;\n      } = children as Iterable<unknown> & { entries: unknown; };",
       "      const iterableChildren = children;");
+    // scriptc's mapChildren/mapIntoArray array-slot inference rejects nested
+    // arrays of React children. A direct recursive walk over arrays keeps the
+    // same forEach semantics and compiles fully statically.
+    code = code.replace(
+      "function forEachChildren(children: ReactNodeList | null | undefined, forEachFunc: ForEachFunc, forEachContext?: unknown): void {\n" +
+      "  // Rewrite of `forEachFunc.apply(this, arguments)`: scriptc cannot lower the\n" +
+      "  // `arguments` binding. mapChildren invokes the callback as\n" +
+      "  // `func.call(context, child, count++)`, so forward both parameters.\n" +
+      "  mapChildren(children, (child, index) => {\n" +
+      "    forEachFunc.call(forEachContext, child, index);\n" +
+      "  }, forEachContext);\n" +
+      "}",
+      "function forEachChildren(children: ReactNodeList | null | undefined, forEachFunc: ForEachFunc, forEachContext?: unknown): void {\n" +
+      "  let count = 0;\n" +
+      "  function visit(node: unknown): void {\n" +
+      "    if (node instanceof Array) {\n" +
+      "      for (let i = 0; i < node.length; i++) visit(node[i]);\n" +
+      "    } else if (node !== null && node !== undefined && typeof node !== \"boolean\") {\n" +
+      "      forEachFunc.call(forEachContext, node as React$Node | null | undefined, count++);\n" +
+      "    }\n" +
+      "  }\n" +
+      "  visit(children);\n" +
+      "}",
+    );
   }
   if (rel === "react-reconciler/src/ReactChildFiber.ts") {
     code = code.replace("    const newChildren = iteratorFn(newChildrenIterable);",
@@ -454,6 +478,23 @@ function rewriteForStaticLayout(code, rel) {
   if (rel === "scheduler/src/forks/Scheduler.ts") {
     code = code.replace("  return (function (this: unknown) {\n    var previousPriorityLevel = currentPriorityLevel;\n    currentPriorityLevel = parentPriorityLevel;\n    try {\n      return callback.apply(this, (arguments as unknown as []));",
       "  return (function (this: unknown, ...args: Array<unknown>) {\n    var previousPriorityLevel = currentPriorityLevel;\n    currentPriorityLevel = parentPriorityLevel;\n    try {\n      return (callback as (this: unknown, ...args: Array<unknown>) => unknown).apply(this, args);");
+    // Blitz native has no host timer or microtask loop; drain scheduled work
+    // synchronously instead of deferring to an absent setTimeout/setImmediate.
+    code = code.replace(
+      "if (typeof localSetImmediate === \"function\") {\n" +
+      "  schedulePerformWorkUntilDeadline = () => {\n" +
+      "    localSetImmediate(performWorkUntilDeadline);\n" +
+      "  };\n" +
+      "} else {\n" +
+      "  schedulePerformWorkUntilDeadline = () => {\n" +
+      "    localSetTimeout(performWorkUntilDeadline, 0);\n" +
+      "  };\n" +
+      "}",
+      "// Blitz native has no host timer/microtask loop; drain scheduled work synchronously.\n" +
+      "schedulePerformWorkUntilDeadline = () => {\n" +
+      "  performWorkUntilDeadline();\n" +
+      "};",
+    );
   }
   if (rel === "react/src/jsx/ReactJSXElement.ts") {
     // `let propName;` is inferred as `any` by scriptc through for..in loops.

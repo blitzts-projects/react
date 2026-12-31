@@ -127,6 +127,12 @@ declare function blitzNodeRemoveChild(a: number, b: number): void;
 declare function blitzNodeClone(a: number): number;
 /** Write layout bounds [x, y, width, height] as 4 f32 into `out`. */
 declare function blitzNodeBounds(a: number, b: Uint8Array): boolean;
+/** Write layout metrics [x, y, width, height, client_width, client_height, scroll_width, scroll_height, scroll_left, scroll_top, offset_left, offset_top] as 12 f64 into `out`. */
+declare function blitzNodeLayoutMetrics(a: number, b: Uint8Array): boolean;
+/** Scroll an element to an absolute offset in CSS pixels. */
+declare function blitzNodeScrollTo(a: number, b: number, c: number): void;
+/** Scroll the viewport so an element is visible (block/inline: 0=start, 1=center, 2=end, 3=nearest). */
+declare function blitzNodeScrollIntoView(a: number, b: number, c: number): void;
 /** Return true if the node is an element. */
 declare function blitzNodeIsElement(a: number): boolean;
 /** Return true if the node is a text node. */

@@ -27,7 +27,7 @@ init({
   height: 400,
 });
 
-function Home(): JSX.Element {
+function Home() {
   return (
     <div>
       <h1>Home</h1>
@@ -36,7 +36,7 @@ function Home(): JSX.Element {
   );
 }
 
-function User(): JSX.Element {
+function User() {
   const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
@@ -54,7 +54,7 @@ function User(): JSX.Element {
   );
 }
 
-function App(): JSX.Element {
+function App() {
   return (
     <BrowserRouter>
       <nav>

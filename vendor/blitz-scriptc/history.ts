@@ -466,6 +466,11 @@ export function createNavigation(
   return nav;
 }
 
+/** Drop one document's navigation state (called when a window is closed). */
+export function clearNavigationState(doc: number): void {
+  historyStates.delete(doc);
+}
+
 /** Drop all retained navigation states (called when `init()` resets the engine). */
 export function clearHistoryStates(): void {
   historyStates.clear();
