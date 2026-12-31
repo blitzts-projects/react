@@ -248,6 +248,17 @@ function main() {
       code = code.replace("export function createElement(type: unknown, config: Record<string, unknown>, ...childrenArgs: Array<unknown>)",
         "export function createElement(type: unknown, config: Record<string, unknown> | null = null, ...childrenArgs: Array<unknown>)");
     }
+    if (rel === "react-reconciler/src/ReactInternalTypes.ts") {
+      // Fiber's recursive shape is static only when its reachable type graph
+      // avoids generic Set<T> containers (scriptc's recursive back-edges close
+      // through records/arrays/unions/Maps, not Set). OffscreenQueue/RetryQueue
+      // reach Set<Wakeable> and Set<Fiber>; every consumer already narrows
+      // fiber.updateQueue with an explicit cast, so widening this one field to
+      // unknown keeps the runtime layout identical while closing the recursion.
+      const before = "  updateQueue: UpdateQueue<unknown> | OffscreenQueue | RetryQueue | null;";
+      if (!code.includes(before)) throw new Error("Fiber.updateQueue shape changed in vendor/react-ts");
+      code = code.replace(before, "  updateQueue: unknown;");
+    }
     const dest = path.join(OUT, rel);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, rewriteImports(code.replaceAll("__DEV__", "DEV_FLAG"), rel, fileSet));
