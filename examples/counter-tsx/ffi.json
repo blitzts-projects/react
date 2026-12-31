@@ -126,6 +126,60 @@
       "returns": "void"
     },
     {
+      "name": "blitzSetResourceCallback",
+      "symbol": "blitz_set_resource_callback",
+      "params": [
+        "u32",
+        {
+          "callback": {
+            "id": "resource",
+            "lifetime": "retained",
+            "params": [
+              "string",
+              "u32",
+              {
+                "context": "resource"
+              }
+            ],
+            "returns": "void"
+          }
+        },
+        {
+          "context": "resource"
+        }
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzDocumentProvideResource",
+      "symbol": "blitz_document_provide_resource",
+      "params": [
+        "u32",
+        "u32",
+        "mutable-bytes"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzDocumentFailResource",
+      "symbol": "blitz_document_fail_resource",
+      "params": [
+        "u32",
+        "u32",
+        "string"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzDocumentFetchResource",
+      "symbol": "blitz_document_fetch_resource",
+      "params": [
+        "u32",
+        "string"
+      ],
+      "returns": "u32"
+    },
+    {
       "name": "blitzNow",
       "symbol": "blitz_now",
       "params": [],
@@ -309,6 +363,97 @@
       "returns": "void"
     },
     {
+      "name": "blitzDocumentDispatchWheel",
+      "symbol": "blitz_document_dispatch_wheel",
+      "params": [
+        "u32",
+        "f32",
+        "f32",
+        "f32",
+        "f32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzDocumentDispatchTextInput",
+      "symbol": "blitz_document_dispatch_text_input",
+      "params": [
+        "u32",
+        "string"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzDocumentGetActiveElement",
+      "symbol": "blitz_document_get_active_element",
+      "params": [
+        "u32"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzDocumentSetFocus",
+      "symbol": "blitz_document_set_focus",
+      "params": [
+        "u32",
+        "u32"
+      ],
+      "returns": "bool"
+    },
+    {
+      "name": "blitzDocumentBlur",
+      "symbol": "blitz_document_blur",
+      "params": [
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzDocumentFocusNext",
+      "symbol": "blitz_document_focus_next",
+      "params": [
+        "u32",
+        "u32"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzNodeGetValue",
+      "symbol": "blitz_node_get_value",
+      "params": [
+        "u32",
+        "mutable-bytes"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "blitzNodeSetValue",
+      "symbol": "blitz_node_set_value",
+      "params": [
+        "u32",
+        "string"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzNodeGetChecked",
+      "symbol": "blitz_node_get_checked",
+      "params": [
+        "u32"
+      ],
+      "returns": "bool"
+    },
+    {
+      "name": "blitzNodeSetChecked",
+      "symbol": "blitz_node_set_checked",
+      "params": [
+        "u32",
+        "bool"
+      ],
+      "returns": "void"
+    },
+    {
       "name": "blitzDocumentUrl",
       "symbol": "blitz_document_url",
       "params": [
@@ -361,6 +506,41 @@
         "f64"
       ],
       "returns": "u32"
+    },
+    {
+      "name": "blitzWindowOpen",
+      "symbol": "blitz_window_open",
+      "params": [
+        "string",
+        "u32",
+        "u32"
+      ],
+      "returns": "u32"
+    },
+    {
+      "name": "blitzWindowPresent",
+      "symbol": "blitz_window_present",
+      "params": [
+        "u32",
+        "u32"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "blitzWindowPoll",
+      "symbol": "blitz_window_poll",
+      "params": [
+        "u32"
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "blitzWindowClose",
+      "symbol": "blitz_window_close",
+      "params": [
+        "u32"
+      ],
+      "returns": "void"
     },
     {
       "name": "blitzNodeTag",
@@ -644,16 +824,21 @@
             "params": [
               "u32",
               "u32",
+              "u32",
               "string",
               "f32",
               "f32",
               "u32",
               "u32",
+              "u32",
+              "u32",
+              "f32",
+              "f32",
               {
                 "context": "listener"
               }
             ],
-            "returns": "void"
+            "returns": "u32"
           }
         },
         {
@@ -668,6 +853,53 @@
       "params": [
         "u32",
         "string"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzNodeAddEventListenerEx",
+      "symbol": "blitz_node_add_event_listener_ex",
+      "params": [
+        "u32",
+        "string",
+        {
+          "callback": {
+            "id": "listener",
+            "lifetime": "retained",
+            "params": [
+              "u32",
+              "u32",
+              "u32",
+              "string",
+              "f32",
+              "f32",
+              "u32",
+              "u32",
+              "u32",
+              "u32",
+              "f32",
+              "f32",
+              {
+                "context": "listener"
+              }
+            ],
+            "returns": "u32"
+          }
+        },
+        {
+          "context": "listener"
+        },
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzNodeRemoveEventListenerEx",
+      "symbol": "blitz_node_remove_event_listener_ex",
+      "params": [
+        "u32",
+        "string",
+        "u32"
       ],
       "returns": "void"
     },

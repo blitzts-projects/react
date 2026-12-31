@@ -2,8 +2,8 @@
   "name": "blitzts-counter-tsx-example",
   "private": true,
   "dependencies": {
-    "@blitzts/dom": "0.1.4",
-    "@blitzts/react": "19.3.10",
-    "@blitzts/react-dom": "19.3.10"
+    "@blitzts/dom": "0.1.8",
+    "@blitzts/react": "19.3.13",
+    "@blitzts/react-dom": "19.3.13"
   }
 }
