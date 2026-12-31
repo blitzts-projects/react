@@ -310,12 +310,13 @@ export async function runNativeBuild(opts = {}) {
   const dryRun = Boolean(opts.dryRun);
   let status = 0;
   let ffiInfo = null;
-  if (!opts.skipCoverage || opts.ffi || opts.binaryOut) {
+  if (opts.ffi || opts.binaryOut) {
     ffiInfo = resolveFfiFile({ ffi: opts.ffi, startDir: sourceRoot, outDir });
     console.log(`FFI: ${ffiInfo.ffiPath} (libraries: ${ffiInfo.source})`);
   }
   if (!opts.skipCoverage) {
-    const coverageArgs = ["coverage", entryOut, "--fail-on=blockers", "--print=diagnostics", "--ffi", ffiInfo.ffiPath];
+    const coverageArgs = ["coverage", entryOut, "--fail-on=blockers", "--print=diagnostics"];
+    if (ffiInfo) coverageArgs.push("--ffi", ffiInfo.ffiPath);
     status = runCommand(scriptc, coverageArgs, sourceRoot, dryRun);
     if (status !== 0) throw new Error(`scriptc coverage failed (exit ${status})`);
   }
