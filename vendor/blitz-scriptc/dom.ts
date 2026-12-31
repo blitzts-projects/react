@@ -10,6 +10,13 @@
 //! C handle (`a.handle === b.handle`), not JS object identity.
 
 import { CanvasRenderingContext2D } from "./canvas2d.ts";
+import {
+  BlitzHistory,
+  BlitzLocation,
+  DEFAULT_BASE_URL,
+  clearHistoryStates,
+  createNavigation,
+} from "./history.ts";
 
 export const ELEMENT_NODE = 1;
 export const TEXT_NODE = 3;
@@ -128,6 +135,11 @@ export class BlitzEvent {
   key: number;
   modifiers: number;
   defaultPrevented: boolean = false;
+  /** Populated for `popstate` events. */
+  state: unknown = null;
+  /** Populated for `hashchange` events. */
+  oldURL: string = "";
+  newURL: string = "";
   constructor(
     type: string,
     target: BlitzNode | null,
@@ -136,6 +148,9 @@ export class BlitzEvent {
     clientY: number,
     key: number,
     modifiers: number,
+    state: unknown = null,
+    oldURL: string = "",
+    newURL: string = "",
   ) {
     this.type = type;
     this.target = target;
@@ -144,6 +159,9 @@ export class BlitzEvent {
     this.clientY = clientY;
     this.key = key;
     this.modifiers = modifiers;
+    this.state = state;
+    this.oldURL = oldURL;
+    this.newURL = newURL;
   }
   get altKey(): boolean { return (this.modifiers & MOD_ALT) !== 0; }
   get ctrlKey(): boolean { return (this.modifiers & MOD_CONTROL) !== 0; }
@@ -776,10 +794,54 @@ export class BlitzWindow {
   readonly doc: number;
   readonly engine: number;
   readonly performance: Performance;
-  constructor(doc: number, engine: number) {
+  readonly location: BlitzLocation;
+  readonly history: BlitzHistory;
+  constructor(doc: number, engine: number, url: string = DEFAULT_BASE_URL) {
     this.doc = doc;
     this.engine = engine;
     this.performance = performance;
+    const nav = createNavigation(doc, url, (payload) => {
+      const event = new BlitzEvent(
+        payload.type, null, null, 0, 0, 0, 0,
+        payload.state, payload.oldURL, payload.newURL,
+      );
+      this.dispatchEvent(event);
+    });
+    this.location = nav.location;
+    this.history = nav.history;
+  }
+  /** Window-level events (`popstate`, `hashchange`, custom events). */
+  addEventListener(type: string, listener: EventListener): void {
+    const key = listenerKey(this.doc, type);
+    let list = listeners.get(key);
+    if (list === undefined) {
+      list = [];
+      listeners.set(key, list);
+    }
+    list.push(listener);
+  }
+  removeEventListener(type: string, listener?: EventListener): void {
+    const key = listenerKey(this.doc, type);
+    const list = listeners.get(key);
+    if (list === undefined) return;
+    if (listener === undefined) {
+      listeners.delete(key);
+      return;
+    }
+    const kept: EventListener[] = [];
+    for (let i = 0; i < list.length; i++) {
+      if (list[i] !== listener) kept.push(list[i]);
+    }
+    if (kept.length === 0) listeners.delete(key);
+    else listeners.set(key, kept);
+  }
+  dispatchEvent(event: BlitzEvent): boolean {
+    const list = listeners.get(listenerKey(this.doc, event.type));
+    if (list !== undefined) {
+      const copy = list.slice();
+      for (let i = 0; i < copy.length; i++) copy[i](event);
+    }
+    return !event.defaultPrevented;
   }
   getComputedStyle(element: BlitzElement): ComputedStyle {
     return new ComputedStyle(element.handle);
@@ -813,6 +875,8 @@ export interface DocumentOptions {
   html?: string;
   /** Author stylesheet injected as a `<style>` element, resolved by Blitz's Stylo cascade. */
   css?: string;
+  /** Initial document URL (defaults to `http://localhost/`), also seeds `history`. */
+  url?: string;
   width?: number;
   height?: number;
   scale?: number;
@@ -863,10 +927,10 @@ export class BlitzDocument {
   readonly handle: number;
   readonly engine: number;
   readonly window: BlitzWindow;
-  constructor(handle: number, engine: number) {
+  constructor(handle: number, engine: number, url: string = DEFAULT_BASE_URL) {
     this.handle = handle;
     this.engine = engine;
-    this.window = new BlitzWindow(handle, engine);
+    this.window = new BlitzWindow(handle, engine, url);
   }
 
   private findChildElement(parent: BlitzNode | null, tag: string): BlitzElement | null {
@@ -891,6 +955,15 @@ export class BlitzDocument {
   }
   get defaultView(): BlitzWindow {
     return this.window;
+  }
+  get location(): BlitzLocation {
+    return this.window.location;
+  }
+  get URL(): string {
+    return this.window.location.href;
+  }
+  get baseURI(): string {
+    return this.window.location.href;
   }
   get title(): string {
     const title = this.findChildElement(this.head, "TITLE");
@@ -970,7 +1043,11 @@ export function createDocument(options: DocumentOptions = {}): BlitzDocument {
   );
   const handle = blitzDocumentFromHtml(eng, html);
   if (handle === 0) throw new Error("failed to parse HTML");
-  const doc = new BlitzDocument(handle, eng);
+  const doc = new BlitzDocument(
+    handle,
+    eng,
+    options.url !== undefined ? options.url : DEFAULT_BASE_URL,
+  );
   doc.setViewport(
     options.width !== undefined ? options.width : 800,
     options.height !== undefined ? options.height : 600,
@@ -1000,12 +1077,14 @@ export function init(options: DocumentOptions = {}): BlitzDocument {
     blitzEngineDestroy(ownedEngine);
     ownedEngine = 0;
     listeners.clear();
+    clearHistoryStates();
     frameCallbacks.clear();
     frameCallbackEngine = 0;
   }
   const opts: DocumentOptions = {
     html: options.html,
     css: options.css,
+    url: options.url,
     width: options.width,
     height: options.height,
     scale: options.scale,
