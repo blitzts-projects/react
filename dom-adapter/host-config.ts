@@ -86,7 +86,15 @@ function applyProp(el: BlitzElement, name: string, value: unknown, prev: unknown
     return;
   }
   if (name.startsWith("on") && name.length > 2) {
-    const eventName = name.slice(2).toLowerCase();
+    let eventName = name.slice(2).toLowerCase();
+    // React's `onChange` on text inputs follows the DOM `input` event;
+    // checkbox/radio and other controls keep `change`.
+    if (eventName === "change") {
+      const type = el.getAttribute("type");
+      const textControl = el.tagName === "TEXTAREA" ||
+        (el.tagName === "INPUT" && type !== "checkbox" && type !== "radio");
+      if (textControl) eventName = "input";
+    }
     let map = listenersById.get(el.handle);
     if (map === undefined) {
       map = new Map<string, (event: BlitzEvent) => void>();
