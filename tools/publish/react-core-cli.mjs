@@ -10,7 +10,7 @@
  * Usage:
  *   node tools/publish/react-core-cli.mjs
  *   node tools/publish/react-core-cli.mjs --pack
- *   node tools/publish/react-core-cli.mjs --scope @blitzts --version 19.3.4 --publish --yes
+ *   node tools/publish/react-core-cli.mjs --scope @blitzts --version 19.3.5 --publish --yes
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -42,7 +42,7 @@ const EXCLUDE_RE = [
 const IMPORT_RE = /(\bfrom\s*|\bimport\s*|\bimport\s*\()(["'])([^"']+)\2/g;
 
 function parseArgs(argv) {
-  const args = { scope: "@blitzts", version: "19.3.4", tag: "latest", registry: "", access: "public", publish: false, pack: false, yes: false };
+  const args = { scope: "@blitzts", version: "19.3.5", tag: "latest", registry: "", access: "public", publish: false, pack: false, yes: false };
   const flags = new Set(["publish", "pack", "yes"]);
   for (let i = 2; i < argv.length; i++) {
     const raw = argv[i];
