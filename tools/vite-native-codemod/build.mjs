@@ -15,6 +15,7 @@ import { transformSource, DIAGNOSTIC_CODES } from "./transform.mjs";
 import {
   loadNativeConfig, extractHtmlEntry, findHtmlTemplate, prepareHtmlTemplate, RSBUILD_DEFAULT_HTML,
 } from "./config.mjs";
+import { resolveFfiFile } from "./ffi.mjs";
 
 const JSX_D_TS = `/**
  * Minimal JSX type surface for scriptc's classic JSX lowering.
@@ -308,16 +309,20 @@ export async function runNativeBuild(opts = {}) {
   const scriptc = opts.scriptc || "scriptc";
   const dryRun = Boolean(opts.dryRun);
   let status = 0;
+  let ffiInfo = null;
+  if (!opts.skipCoverage || opts.ffi || opts.binaryOut) {
+    ffiInfo = resolveFfiFile({ ffi: opts.ffi, startDir: sourceRoot, outDir });
+    console.log(`FFI: ${ffiInfo.ffiPath} (libraries: ${ffiInfo.source})`);
+  }
   if (!opts.skipCoverage) {
-    const coverageArgs = ["coverage", entryOut, "--fail-on=blockers", "--print=diagnostics"];
-    if (opts.ffi) coverageArgs.push("--ffi", path.resolve(opts.ffi));
+    const coverageArgs = ["coverage", entryOut, "--fail-on=blockers", "--print=diagnostics", "--ffi", ffiInfo.ffiPath];
     status = runCommand(scriptc, coverageArgs, sourceRoot, dryRun);
     if (status !== 0) throw new Error(`scriptc coverage failed (exit ${status})`);
   }
-  if (opts.ffi) {
+  if (opts.ffi || opts.binaryOut) {
     const binaryOut = opts.binaryOut || path.join(outDir, "app");
-    status = runCommand(scriptc, ["build", entryOut, "--ffi", path.resolve(opts.ffi), "-o", path.resolve(binaryOut)], sourceRoot, dryRun);
+    status = runCommand(scriptc, ["build", entryOut, "--ffi", ffiInfo.ffiPath, "-o", path.resolve(binaryOut)], sourceRoot, dryRun);
     if (status !== 0) throw new Error(`scriptc build failed (exit ${status})`);
   }
-  return { config, entryOut, outDir, cssDest, outputs, diagnostics };
+  return { config, entryOut, outDir, cssDest, outputs, diagnostics, ffi: ffiInfo };
 }

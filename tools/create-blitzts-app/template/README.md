@@ -28,7 +28,7 @@ npm run native:check   # 生成 .native/*.ts(x) + APP_CSS / APP_HTML，严格校
 npm run native:build   # 在 native:check 基础上执行 scriptc coverage + scriptc build
 ```
 
-`native:build` 默认使用 `__FFI_PATH__`。若需链接 Blitz C ABI 静态库，请先在 `core` 中构建 `libblitz_capi.a` 并修改该 `ffi.json` 的 `libraries` 字段，或传入 `--ffi <path>`。
+`native:build` 默认读取 `__FFI_PATH__`（158 个 C ABI bindings）。在 Linux x64 上，`@blitzts/dom` 会自动安装可选依赖 `@blitzts/blitz-capi-linux-x64`（strip 后的 `libblitz_capi.so`），codemod 自动把其绝对路径写入 `.native/ffi.json` 供 `scriptc` 链接，无需手工配置或本地编译 Rust。其他平台可自行构建 Blitz 原生库并传入 `--ffi <path>`。
 
 ## __BUNDLER__ 语法支持
 

@@ -278,7 +278,7 @@ Options:
   --template react|vanilla    Starter template (default: react)
   --name <pkg>                npm package name (default: directory basename)
   --codemod <path>            Path to vite-native-codemod/cli.mjs
-  --ffi <path>                FFI json for native:build (default: node_modules/@blitzts/dom/ffi.json)
+  --ffi <path>                FFI json for native:build (default: node_modules/@blitzts/dom/ffi.json; platform library resolved automatically)
   --force                     Add files into a non-empty directory
   --install                   Run npm install after scaffolding
   --dry-run                   Print the file list without writing

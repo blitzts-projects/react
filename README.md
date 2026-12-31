@@ -81,8 +81,8 @@ node tools/publish/cli.mjs --scope @blitzts --access public --publish --yes
 ### 构建与运行示例
 
 ```bash
-# 先构建 blitz-capi 静态库（提供 ffi.json 中的 libblitz_capi.a）
-# 或在 vendor/blitz-scriptc/ffi.json 中把 libraries 指向已构建的静态库
+# Linux x64 可直接 npm install @blitzts/dom（自动带入 @blitzts/blitz-capi-linux-x64 的 libblitz_capi.so）
+# 或在 vendor/blitz-scriptc/ffi.json 中把 libraries 指向已构建的 libblitz_capi.so / .a
 
 SC=scriptc
 $SC coverage examples/counter.ts --fail-on=blockers
