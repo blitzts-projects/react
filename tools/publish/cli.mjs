@@ -109,7 +109,10 @@ function syncUpstream(inputRoot, force) {
 function collectJsFiles(dir, out = []) {
   if (!fs.existsSync(dir)) return out;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (["__tests__", "__mocks__", "__snapshots__", "node_modules", "cjs"].includes(entry.name)) continue;
+    // Upstream `npm/` holds CJS bundle wrappers (require('./cjs/...')) used to
+    // assemble the official npm tarball; they are not source and cannot compile
+    // as native TS.
+    if (["__tests__", "__mocks__", "__snapshots__", "node_modules", "cjs", "npm"].includes(entry.name)) continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) collectJsFiles(full, out);
     else if (entry.name.endsWith(".js")) out.push(full);
