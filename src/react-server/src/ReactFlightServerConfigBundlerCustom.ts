@@ -1,0 +1,14 @@
+declare var $$$config: unknown;
+export type ClientManifest = unknown;
+export type ClientReference<T> = unknown;
+export type ServerReference<T> = unknown;
+export type ClientReferenceMetadata = unknown;
+export type ServerReferenceId = unknown;
+export type ClientReferenceKey = unknown;
+export const isClientReference = $$$config.isClientReference;
+export const isServerReference = $$$config.isServerReference;
+export const getClientReferenceKey = $$$config.getClientReferenceKey;
+export const resolveClientReferenceMetadata = $$$config.resolveClientReferenceMetadata;
+export const getServerReferenceId = $$$config.getServerReferenceId;
+export const getServerReferenceBoundArguments = $$$config.getServerReferenceBoundArguments;
+export const getServerReferenceLocation = $$$config.getServerReferenceLocation;

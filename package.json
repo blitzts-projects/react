@@ -1,0 +1,17 @@
+{
+  "name": "blitzts-react",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Strict TypeScript port of React and React-DOM for scriptc AOT compilation",
+  "type": "module",
+  "scripts": {
+    "convert": "node tools/flow-to-ts/cli.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@babel/generator": "^7.28.0",
+    "@babel/parser": "^7.28.0",
+    "@babel/types": "^7.28.0",
+    "hermes-parser": "0.36.1"
+  }
+}

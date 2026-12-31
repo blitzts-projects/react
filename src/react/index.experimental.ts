@@ -1,0 +1,5 @@
+export { __CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, __COMPILER_RUNTIME, Children, Component, Fragment, Profiler, PureComponent, StrictMode, Suspense, cloneElement, createContext, createElement, createRef, use, forwardRef, isValidElement, lazy, memo, cache, cacheSignal, startTransition, optimisticKey, Activity, Activity as unstable_Activity, unstable_SuspenseList, ViewTransition, unstable_startGestureTransition, addTransitionType, useId, useCallback, useContext, useDebugValue, useDeferredValue, useEffect, useEffectEvent, useImperativeHandle, useInsertionEffect, useLayoutEffect, useMemo, useOptimistic, useReducer, useRef, useState, useSyncExternalStore, useTransition, useActionState, version } from './src/ReactClient';
+import { useOptimistic } from './src/ReactClient';
+export function experimental_useOptimistic<S, A>(passthrough: S, reducer: ((arg0: S, arg1: A) => S) | null | undefined): [S, (arg0: A) => void] {
+  return useOptimistic(passthrough, reducer);
+}

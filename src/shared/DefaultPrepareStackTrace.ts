@@ -1,0 +1,1 @@
+export default undefined as unknown as (arg0: Error, arg1: Array<CallSite>) => string;

@@ -1,0 +1,41 @@
+import * as Scheduler from './Scheduler';
+import { Callback, Task } from './Scheduler';
+import { PriorityLevel } from '../SchedulerPriorities';
+import * as PriorityLevels from '../SchedulerPriorities';
+import * as SchedulerExportsType from './Scheduler';
+import * as SchedulerNativeExportsType from './SchedulerNative';
+type NativeSchedulerType = {
+  unstable_ImmediatePriority: unknown;
+  unstable_UserBlockingPriority: unknown;
+  unstable_NormalPriority: unknown;
+  unstable_IdlePriority: unknown;
+  unstable_LowPriority: unknown;
+  unstable_scheduleCallback: (priorityLevel: PriorityLevel, callback: Callback) => Task;
+  unstable_cancelCallback: (task: Task) => void;
+  unstable_getCurrentPriorityLevel: () => PriorityLevel;
+  unstable_shouldYield: () => boolean;
+  unstable_requestPaint: () => void;
+  unstable_now: () => DOMHighResTimeStamp;
+};
+declare var nativeRuntimeScheduler: void | NativeSchedulerType;
+export const unstable_UserBlockingPriority: unknown = typeof nativeRuntimeScheduler !== 'undefined' ? nativeRuntimeScheduler.unstable_UserBlockingPriority : Scheduler.unstable_UserBlockingPriority;
+export const unstable_NormalPriority: unknown = typeof nativeRuntimeScheduler !== 'undefined' ? nativeRuntimeScheduler.unstable_NormalPriority : Scheduler.unstable_NormalPriority;
+export const unstable_IdlePriority: unknown = typeof nativeRuntimeScheduler !== 'undefined' ? nativeRuntimeScheduler.unstable_IdlePriority : Scheduler.unstable_IdlePriority;
+export const unstable_LowPriority: unknown = typeof nativeRuntimeScheduler !== 'undefined' ? nativeRuntimeScheduler.unstable_LowPriority : Scheduler.unstable_LowPriority;
+export const unstable_ImmediatePriority: unknown = typeof nativeRuntimeScheduler !== 'undefined' ? nativeRuntimeScheduler.unstable_ImmediatePriority : Scheduler.unstable_ImmediatePriority;
+export const unstable_scheduleCallback: (priorityLevel: PriorityLevel, callback: Callback) => Task = typeof nativeRuntimeScheduler !== 'undefined' ? nativeRuntimeScheduler.unstable_scheduleCallback : Scheduler.unstable_scheduleCallback;
+export const unstable_cancelCallback: (task: Task) => void = typeof nativeRuntimeScheduler !== 'undefined' ? nativeRuntimeScheduler.unstable_cancelCallback : Scheduler.unstable_cancelCallback;
+export const unstable_getCurrentPriorityLevel: () => PriorityLevel = typeof nativeRuntimeScheduler !== 'undefined' ? nativeRuntimeScheduler.unstable_getCurrentPriorityLevel : Scheduler.unstable_getCurrentPriorityLevel;
+export const unstable_shouldYield: () => boolean = typeof nativeRuntimeScheduler !== 'undefined' ? nativeRuntimeScheduler.unstable_shouldYield : Scheduler.unstable_shouldYield;
+export const unstable_requestPaint: () => void = typeof nativeRuntimeScheduler !== 'undefined' ? nativeRuntimeScheduler.unstable_requestPaint : Scheduler.unstable_requestPaint;
+export const unstable_now: () => number | DOMHighResTimeStamp = typeof nativeRuntimeScheduler !== 'undefined' ? nativeRuntimeScheduler.unstable_now : Scheduler.unstable_now;
+export const unstable_next: unknown = throwNotImplemented;
+export const unstable_runWithPriority: unknown = throwNotImplemented;
+export const unstable_wrapCallback: unknown = throwNotImplemented;
+export const unstable_forceFrameRate: unknown = throwNotImplemented;
+export const unstable_Profiling: unknown = null;
+function throwNotImplemented() {
+  throw Error('Not implemented.');
+}
+export type { Callback, Task };
+null as unknown as SchedulerExportsType as SchedulerNativeExportsType as SchedulerExportsType;

@@ -1,0 +1,61 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noImplicitAny": true,
+    "strictNullChecks": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": [],
+    "paths": {
+      "shared/*": [
+        "./src/shared/*"
+      ],
+      "react/*": [
+        "./src/react/*"
+      ],
+      "react-dom/*": [
+        "./src/react-dom/*"
+      ],
+      "react-dom-bindings/*": [
+        "./src/react-dom-bindings/*"
+      ],
+      "react-reconciler/*": [
+        "./src/react-reconciler/*"
+      ],
+      "scheduler/*": [
+        "./src/scheduler/*"
+      ],
+      "react-client/*": [
+        "./src/react-client/*"
+      ],
+      "react": [
+        "./src/react/index.ts"
+      ],
+      "react-dom": [
+        "./src/react-dom/client.ts"
+      ],
+      "react-dom/client": [
+        "./src/react-dom/client.ts"
+      ],
+      "react-reconciler": [
+        "./src/react-reconciler/src/ReactFiberReconciler.ts"
+      ],
+      "scheduler": [
+        "./src/scheduler/index.ts"
+      ]
+    }
+  },
+  "include": [
+    "src/**/*.ts",
+    "globals.d.ts"
+  ],
+  "exclude": [
+    "src/**/__tests__/**",
+    "src/**/__mocks__/**",
+    "src/**/npm/**"
+  ]
+}

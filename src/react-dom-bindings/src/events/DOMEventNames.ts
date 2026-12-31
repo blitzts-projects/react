@@ -1,0 +1,10 @@
+import getVendorPrefixedEventName from './getVendorPrefixedEventName';
+export type DOMEventName = "abort" | "afterblur" | "beforeblur" | "beforeinput" | "beforetoggle" | "blur" | "canplay" | "canplaythrough" | "cancel" | "change" | "click" | "close" | "compositionend" | "compositionstart" | "compositionupdate" | "contextmenu" | "copy" | "cut" | "dblclick" | "auxclick" | "drag" | "dragend" | "dragenter" | "dragexit" | "dragleave" | "dragover" | "dragstart" | "drop" | "durationchange" | "emptied" | "encrypted" | "ended" | "error" | "focus" | "focusin" | "focusout" | "fullscreenchange" | "fullscreenerror" | "gotpointercapture" | "hashchange" | "input" | "invalid" | "keydown" | "keypress" | "keyup" | "load" | "loadstart" | "loadeddata" | "loadedmetadata" | "lostpointercapture" | "message" | "mousedown" | "mouseenter" | "mouseleave" | "mousemove" | "mouseout" | "mouseover" | "mouseup" | "paste" | "pause" | "play" | "playing" | "pointercancel" | "pointerdown" | "pointerenter" | "pointerleave" | "pointermove" | "pointerout" | "pointerover" | "pointerup" | "popstate" | "progress" | "ratechange" | "reset" | "resize" | "scroll" | "scrollend" | "seeked" | "seeking" | "select" | "selectstart" | "selectionchange" | "stalled" | "submit" | "suspend" | "textInput" | "timeupdate" | "toggle" | "touchcancel" | "touchend" | "touchmove" | "touchstart" | "volumechange" | "waiting" | "wheel";
+export const ANIMATION_CANCEL: DOMEventName = getVendorPrefixedEventName('animationcancel');
+export const ANIMATION_END: DOMEventName = getVendorPrefixedEventName('animationend');
+export const ANIMATION_ITERATION: DOMEventName = getVendorPrefixedEventName('animationiteration');
+export const ANIMATION_START: DOMEventName = getVendorPrefixedEventName('animationstart');
+export const TRANSITION_RUN: DOMEventName = getVendorPrefixedEventName('transitionrun');
+export const TRANSITION_START: DOMEventName = getVendorPrefixedEventName('transitionstart');
+export const TRANSITION_CANCEL: DOMEventName = getVendorPrefixedEventName('transitioncancel');
+export const TRANSITION_END: DOMEventName = getVendorPrefixedEventName('transitionend');

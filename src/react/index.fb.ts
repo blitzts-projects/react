@@ -1,0 +1,7 @@
+import { captureOwnerStack as captureOwnerStackImpl } from './src/ReactClient';
+export { __CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, __COMPILER_RUNTIME, act, cache, cacheSignal, Children, cloneElement, Component, createContext, createElement, createRef, useEffectEvent as experimental_useEffectEvent, useEffectEvent, forwardRef, Fragment, isValidElement, lazy, memo, Profiler, PureComponent, startTransition, StrictMode, Suspense, Activity, Activity as unstable_Activity, unstable_LegacyHidden, unstable_Scope, unstable_SuspenseList, ViewTransition, ViewTransition as unstable_ViewTransition, unstable_TracingMarker, addTransitionType, addTransitionType as unstable_addTransitionType, use, useActionState, useCallback, useContext, useDebugValue, useDeferredValue, useEffect, useId, useImperativeHandle, useInsertionEffect, useLayoutEffect, useMemo, useOptimistic, useReducer, useRef, useState, useSyncExternalStore, useTransition, version } from './src/ReactClient';
+export { jsx, jsxs, jsxDEV } from './src/jsx/ReactJSX';
+export { useMemoCache as unstable_useMemoCache } from './src/ReactHooks';
+export { useMemoCache as c } from './src/ReactHooks';
+let captureOwnerStack: (() => null | string) | null | undefined;
+export { captureOwnerStack };

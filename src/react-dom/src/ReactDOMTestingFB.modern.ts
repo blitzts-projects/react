@@ -1,0 +1,2 @@
+export * from './ReactDOMFB.modern';
+export { createComponentSelector, createHasPseudoClassSelector, createRoleSelector, createTestNameSelector, createTextSelector, getFindAllNodesFailureDescription, findAllNodes, findBoundingRects, focusWithin, observeVisibleRects } from 'react-reconciler/src/ReactFiberReconciler';
