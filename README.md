@@ -10,8 +10,8 @@
 |---|---|
 | `vendor/facebook-react/packages/` | 官方 Flow 源码副本（**gitignored**，由发布 CLI 自动拉取；仅用 `react`、`react-dom` 及运行时依赖包） |
 | `tools/flow-to-ts/` | 自研 Flow→TS 转换器（`hermes-parser` AST + `@babel/generator`），含 `__DEV__` 分支消除 |
-| `tools/publish/cli.mjs` | 单包 `@blitzts/react` 原生 TS 发布 CLI：Flow→TS、子目录布局、`.ts` 入口重写、严格校验、`npm publish` |
-| `dist/npm/react/` | 发布 CLI 生成的单个可发布 npm 包目录（**gitignored**） |
+| `tools/publish/cli.mjs` | 双包 `@blitzts/react` / `@blitzts/react-dom` 原生 TS 发布 CLI：Flow→TS、`.ts` 入口重写、严格校验、`npm publish` |
+| `dist/npm/react/`、`dist/npm/react-dom/` | 发布 CLI 生成的两个可发布 npm 包目录（**gitignored**） |
 | `generated/` | 工具输出：513 个 `.ts` 文件，0 转换失败，类型完整恢复，0 `any`，0 `__DEV__` |
 | `src/` | 在 `generated/` 基础上应用 scriptc 静态修补：官方 bundler fork 别名解析、2 处循环导入打破 |
 | `runtime/` | 可直接 scriptc 编译运行的严格 TS `react` + `react-dom` 封装，直接调用 Blitz DOM |
@@ -34,24 +34,29 @@ node scripts/postprocess.mjs
 
 ## 发布到 NPM（原生 TS，不编译）
 
-发布 CLI 只生成**一个 npm 包 `@blitzts/react`**：React 核心位于包根目录，React-DOM 及其运行时依赖作为包内子目录，全部转换为原生 `.ts`（0 编译、0 `.js`、0 `any`、0 `__DEV__`）：
+发布 CLI 生成**两个独立 npm 包**，与官方 `react` / `react-dom` 的分包方式一致；全部为原生 `.ts`（0 编译、0 `.js`、0 `any`、0 `__DEV__`）：
 
 ```text
-@blitzts/react/                 -> ./index.ts                 (React 核心)
+@blitzts/react                  -> ./index.ts                 (React 核心)
 @blitzts/react/jsx-runtime      -> ./jsx-runtime.ts
-@blitzts/react/react-dom        -> ./react-dom/index.ts       (ReactDOM 子目录)
-@blitzts/react/react-dom/client -> ./react-dom/client.ts
-@blitzts/react/shared/*         -> ./shared/*                 (内部依赖子目录)
+@blitzts/react/shared/*         -> ./shared/*                 (共享内部依赖)
+
+@blitzts/react-dom              -> ./index.ts                 (ReactDOM)
+@blitzts/react-dom/client       -> ./client.ts
+@blitzts/react-dom/server       -> ./server.node.ts 等
+@blitzts/react-dom/scheduler/*  -> ./scheduler/*              (DOM 侧内部依赖)
 ```
 
+`@blitzts/react-dom` 的 `dependencies` 声明 `@blitzts/react`，并且通过同级相对路径 `../react/...` 引用 React 核心与 `shared`：既保证只有一个 React 运行时实例，也让 scriptc 能在无 npm 裸包名解析的情况下把整张模块图静态编译。
+
 ```bash
-# 1. 生成单包并做严格校验（不发布）；上游源码缺失时自动拉取 pinned commit
+# 1. 生成两个包并做严格校验（不发布）；上游源码缺失时自动拉取 pinned commit
 node tools/publish/cli.mjs
 
 # 2. 预览 tarball 文件清单
 node tools/publish/cli.mjs --pack
 
-# 3. 按目录发布到 npm（@blitzts scope 为公共包）
+# 3. 按依赖顺序发布两个包到 npm（@blitzts scope 为公共包）
 node tools/publish/cli.mjs --scope @blitzts --access public --publish --yes
 ```
 
@@ -60,7 +65,7 @@ node tools/publish/cli.mjs --scope @blitzts --access public --publish --yes
 产物包：
 - 只包含 `.ts` 源码 + `package.json` + `LICENSE` + `README.md`，**0 个 `.js` 文件**；
 - `main` / `types` / `exports` 全部指向 `.ts`，`exports` 对齐官方 `react` 与 `react-dom` 的子路径；
-- 相对导入自动补 `.ts` 扩展名，跨包裸导入重写为包内相对 `.ts` 路径；
+- 相对导入自动补 `.ts` 扩展名，跨包引用重写为同级相对 `.ts` 路径；
 - 发布前校验：`0 any`、`0 __DEV__`、`0 .js`、所有相对导入与 `exports`/`main` 目标全部存在；
 - 应用 3 处 scriptc 静态修补（官方 bundler alias `ReactFiberConfig.dom`、静态 `ReactSharedInternals` / `ReactDOMSharedInternals`）。
 

@@ -1,21 +1,22 @@
 #!/usr/bin/env node
 /**
- * Publish CLI for the single `@blitzts/react` native TypeScript package.
+ * Publish CLI for the two native TypeScript npm packages:
  *
- * Converts the official facebook/react `react` and `react-dom` sources (plus
- * their internal support packages) from Flow to native `.ts` — no JS build,
- * no `any`, no `__DEV__` — and lays them out inside ONE npm package:
+ *   @blitzts/react       -> React core + shared internals (./index.ts, ./jsx-runtime.ts, ...)
+ *   @blitzts/react-dom   -> ReactDOM + its internal packages (./index.ts, ./client.ts, ...)
  *
- *   @blitzts/react                  -> ./index.ts        (React core)
- *   @blitzts/react/jsx-runtime      -> ./jsx-runtime.ts
- *   @blitzts/react/react-dom        -> ./react-dom/index.ts
- *   @blitzts/react/react-dom/client -> ./react-dom/client.ts
+ * Both packages ship UNCOMPILED strict `.ts` sources converted from the official
+ * facebook/react Flow sources: no JS output, no `any`, no `__DEV__`.
+ * `@blitzts/react-dom` references `@blitzts/react` via a sibling relative path
+ * (`../react/...`), so there is exactly one React runtime/internals instance and
+ * scriptc can statically compile the whole module graph without npm bare-specifier
+ * resolution.
  *
  * Usage:
  *   node tools/publish/cli.mjs
  *   node tools/publish/cli.mjs --pack
- *   node tools/publish/cli.mjs --scope @blitzts --publish --yes
- *   node tools/publish/cli.mjs --cleanup dom-event-testing-library,jest-react --publish --yes
+ *   node tools/publish/cli.mjs --scope @blitzts --version 19.3.1 --publish --yes
+ *   node tools/publish/cli.mjs --cleanup react-art,react-client --publish --yes
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -24,18 +25,37 @@ import { convertFlowToTs } from "../flow-to-ts/converter.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const UPSTREAM_COMMIT = "599f5cd";
-const VERSION = "19.3.0";
-const CORE_PACKAGES = [
+const VERSION = "19.3.1";
+
+const SOURCE_PACKAGES = [
   "react",
-  "react-dom",
   "shared",
+  "react-dom",
   "scheduler",
   "react-client",
   "react-dom-bindings",
   "react-reconciler",
   "react-server",
 ];
-const CORE_SET = new Set(CORE_PACKAGES);
+const SOURCE_SET = new Set(SOURCE_PACKAGES);
+
+// React core and shared internals belong to @blitzts/react; everything else
+// belongs to @blitzts/react-dom.
+const TARGETS = [
+  { name: "react", rootPkg: "react", sources: ["react", "shared"] },
+  {
+    name: "react-dom",
+    rootPkg: "react-dom",
+    sources: [
+      "react-dom",
+      "scheduler",
+      "react-client",
+      "react-dom-bindings",
+      "react-reconciler",
+      "react-server",
+    ],
+  },
+];
 
 function parseArgs(argv) {
   const args = {
@@ -99,30 +119,51 @@ function collectJsFiles(dir, out = []) {
 
 const IMPORT_RE = /(\bfrom\s*|\bimport\s*|\bimport\s*\()(["'])([^"']+)\2/g;
 
-function rewriteImports(code, fileDir, packageRoot) {
+/** Owner npm package of a virtual path like `react/src/ReactClient.ts`. */
+function ownerOf(virtualRel) {
+  return virtualRel === "react" || virtualRel.startsWith("react/") || virtualRel.startsWith("shared/")
+    ? "react"
+    : "react-dom";
+}
+
+/** Path inside the owner npm package, where its root package files sit at the package root. */
+function localRel(virtualRel) {
+  const parts = virtualRel.split("/");
+  return parts[0] === ownerOf(virtualRel) ? parts.slice(1).join("/") : virtualRel;
+}
+
+/** Concrete disk path for a virtual source file, given the output root. */
+function diskPath(virtualRel, outRoot) {
+  return path.join(outRoot, ownerOf(virtualRel), localRel(virtualRel));
+}
+
+/** Resolve a specifier inside the virtual single-tree layout. */
+function resolveVirtual(spec, virtualDir, fileMap) {
+  let target;
+  if (spec.startsWith(".")) {
+    target = path.posix.normalize(path.posix.join(virtualDir, spec));
+  } else {
+    const head = spec.split("/")[0];
+    if (!SOURCE_SET.has(head)) return null;
+    target = spec;
+  }
+  if (target.endsWith(".js")) target = target.slice(0, -3) + ".ts";
+  if (fileMap.has(target)) return target;
+  if (fileMap.has(target + ".ts")) return target + ".ts";
+  if (fileMap.has(target + "/index.ts")) return target + "/index.ts";
+  return null;
+}
+
+/** Rewrite imports from virtual layout to concrete sibling-relative paths. */
+function rewriteImports(code, virtualRel, fileMap, outRoot) {
+  const virtualDir = path.posix.dirname(virtualRel);
+  const fromDir = path.dirname(diskPath(virtualRel, outRoot));
   return code.replace(IMPORT_RE, (match, prefix, quote, spec) => {
-    if (spec.startsWith(".")) {
-      let next = spec;
-      if (next.endsWith(".js")) next = next.slice(0, -3) + ".ts";
-      else if (!next.endsWith(".ts") && !next.endsWith(".json")) {
-        const base = path.resolve(fileDir, next);
-        if (fs.existsSync(base + ".ts")) next += ".ts";
-        else if (fs.existsSync(path.join(base, "index.ts"))) next += "/index.ts";
-      }
-      return prefix + quote + next + quote;
-    }
-    const parts = spec.split("/");
-    if (!CORE_SET.has(parts[0])) return match;
-    let target;
-    if (parts.length === 1) {
-      target = parts[0] === "react" ? "index.ts" : `${parts[0]}/index.ts`;
-    } else {
-      const rest = parts.slice(1).join("/").replace(/\.js$/, ".ts");
-      target = `${parts[0]}/${rest}${rest.endsWith(".ts") ? "" : ".ts"}`;
-    }
-    const abs = path.join(packageRoot, target);
-    if (!fs.existsSync(abs)) return match;
-    let rel = path.relative(fileDir, abs).split(path.sep).join("/");
+    const resolved = resolveVirtual(spec, virtualDir, fileMap);
+    if (!resolved) return match;
+    let rel = path.relative(fromDir, path.dirname(diskPath(resolved, outRoot))).split(path.sep).join("/");
+    const base = path.basename(diskPath(resolved, outRoot));
+    rel = (rel === "" ? "." : rel) + "/" + base;
     if (!rel.startsWith(".")) rel = "./" + rel;
     return prefix + quote + rel + quote;
   });
@@ -160,46 +201,42 @@ const ReactDOMSharedInternals: ReactDOMInternals = {
 export default ReactDOMSharedInternals;
 `;
 
-function applyScriptcFixes(packageRoot) {
+function applyScriptcFixes(fileMap) {
   const applied = [];
-  const fiberConfig = path.join(packageRoot, "react-reconciler/src/ReactFiberConfig.ts");
-  const domConfig = path.join(packageRoot, "react-dom-bindings/src/client/ReactFiberConfigDOM.ts");
-  const consoleConfig = path.join(packageRoot, "react-client/src/ReactClientConsoleConfigBrowser.ts");
-  if (fs.existsSync(domConfig) && fs.existsSync(consoleConfig)) {
-    fs.mkdirSync(path.dirname(fiberConfig), { recursive: true });
-    fs.writeFileSync(
+  const fiberConfig = "react-reconciler/src/ReactFiberConfig.ts";
+  const domConfig = "react-dom-bindings/src/client/ReactFiberConfigDOM.ts";
+  const consoleConfig = "react-client/src/ReactClientConsoleConfigBrowser.ts";
+  if (fileMap.has(domConfig) && fileMap.has(consoleConfig)) {
+    fileMap.set(
       fiberConfig,
       "// Official React bundler alias: ReactFiberConfig.dom.js resolves to the DOM\n" +
         "// host config plus the browser console config.\n" +
         "export * from '../../react-dom-bindings/src/client/ReactFiberConfigDOM.ts';\n" +
         "export * from '../../react-client/src/ReactClientConsoleConfigBrowser.ts';\n",
     );
-    applied.push("react-reconciler/src/ReactFiberConfig.ts");
+    applied.push(fiberConfig);
   }
-  const sharedInternals = path.join(packageRoot, "shared/ReactSharedInternals.ts");
-  if (fs.existsSync(sharedInternals)) {
-    fs.writeFileSync(sharedInternals, SHARED_INTERNALS);
+  if (fileMap.has("shared/ReactSharedInternals.ts")) {
+    fileMap.set("shared/ReactSharedInternals.ts", SHARED_INTERNALS);
     applied.push("shared/ReactSharedInternals.ts");
   }
-  const domInternals = path.join(packageRoot, "shared/ReactDOMSharedInternals.ts");
-  if (fs.existsSync(domInternals)) {
-    fs.writeFileSync(domInternals, DOM_INTERNALS);
+  if (fileMap.has("shared/ReactDOMSharedInternals.ts")) {
+    fileMap.set("shared/ReactDOMSharedInternals.ts", DOM_INTERNALS);
     applied.push("shared/ReactDOMSharedInternals.ts");
   }
   return applied;
 }
 
-function rewriteExportEntry(node, prefix) {
+function rewriteExportEntry(node, pkgDir) {
   if (typeof node === "string") {
     if (!node.endsWith(".js")) return node;
     const ts = node.replace(/\.js$/, ".ts");
-    const target = path.join(prefix, ts.replace(/^\.\//, ""));
-    return fs.existsSync(target) ? ts : null;
+    return fs.existsSync(path.join(pkgDir, ts.replace(/^\.\//, ""))) ? ts : null;
   }
   if (Array.isArray(node)) {
     const out = [];
     for (const item of node) {
-      const next = rewriteExportEntry(item, prefix);
+      const next = rewriteExportEntry(item, pkgDir);
       if (next !== null) out.push(next);
     }
     return out;
@@ -207,7 +244,7 @@ function rewriteExportEntry(node, prefix) {
   if (node && typeof node === "object") {
     const out = {};
     for (const [key, item] of Object.entries(node)) {
-      const next = rewriteExportEntry(item, prefix);
+      const next = rewriteExportEntry(item, pkgDir);
       if (next !== null) out[key] = next;
     }
     return Object.keys(out).length > 0 ? out : null;
@@ -215,33 +252,12 @@ function rewriteExportEntry(node, prefix) {
   return node;
 }
 
-function prefixTargets(node, base) {
-  if (!base) return node;
-  if (typeof node === "string") return node.startsWith("./") ? `./${base}${node.slice(2)}` : node;
-  if (Array.isArray(node)) return node.map((x) => prefixTargets(x, base));
-  if (node && typeof node === "object") {
-    const out = {};
-    for (const [k, v] of Object.entries(node)) out[k] = prefixTargets(v, base);
-    return out;
-  }
-  return node;
-}
-
-function buildExports(inputRoot, packageRoot) {
-  const exports = {};
-  for (const [pkg, sub] of [["react", "."], ["react-dom", "react-dom"]]) {
-    const official = JSON.parse(fs.readFileSync(path.join(inputRoot, pkg, "package.json"), "utf8"));
-    const dir = sub === "." ? packageRoot : path.join(packageRoot, sub);
-    const base = sub === "." ? "" : sub + "/";
-    const map = rewriteExportEntry(official.exports, dir);
-    for (const [key, value] of Object.entries(map ?? {})) {
-      if (key === "./package.json") continue;
-      const newKey = base && key === "./" ? `./${base.slice(0, -1)}` : base ? `./${base}${key.slice(2)}` : key;
-      exports[newKey] = prefixTargets(value, base);
-    }
-  }
-  for (const pkg of CORE_PACKAGES) {
-    if (pkg === "react" || pkg === "react-dom") continue;
+function buildExports(target, inputRoot, outRoot) {
+  const dir = path.join(outRoot, target.name);
+  const official = JSON.parse(fs.readFileSync(path.join(inputRoot, target.rootPkg, "package.json"), "utf8"));
+  const exports = rewriteExportEntry(official.exports, dir) ?? {};
+  for (const pkg of target.sources) {
+    if (pkg === target.rootPkg) continue;
     exports[`./${pkg}/*`] = `./${pkg}/*`;
   }
   exports["./package.json"] = "./package.json";
@@ -257,7 +273,7 @@ function collectTsFiles(dir, out = []) {
   return out;
 }
 
-function verifyPackage(dir, pkgJson) {
+function verifyPackage(dir, pkgJson, outRoot) {
   const errors = [];
   const anyRe = /:\s*any\b|<any>|as any\b|Array<any>|any\[\]/;
   const tsFiles = collectTsFiles(dir);
@@ -270,9 +286,9 @@ function verifyPackage(dir, pkgJson) {
       const spec = m[3];
       if (!spec.startsWith(".")) continue;
       const base = path.resolve(path.dirname(file), spec);
-      if (!fs.existsSync(base) && !fs.existsSync(base + ".ts") && !fs.existsSync(path.join(base, "index.ts"))) {
-        errors.push(`${rel}: unresolved import '${spec}'`);
-      }
+      const resolved = [base, base + ".ts", path.join(base, "index.ts")].find((p) => fs.existsSync(p) && fs.statSync(p).isFile());
+      if (!resolved) errors.push(`${rel}: unresolved import '${spec}'`);
+      else if (!resolved.startsWith(outRoot + path.sep)) errors.push(`${rel}: import escapes output root '${spec}'`);
     }
   }
   function checkTargets(node, label) {
@@ -289,28 +305,21 @@ function verifyPackage(dir, pkgJson) {
   return { errors, fileCount: tsFiles.length };
 }
 
-function readmeFor(pkgName, version) {
+function readmeFor(pkgName, version, isDom) {
+  const usage = isDom
+    ? `\`\`\`ts\nimport { createElement } from '@blitzts/react';\nimport { createRoot } from '${pkgName}/client';\n\`\`\``
+    : `\`\`\`ts\nimport { createElement, useState } from '${pkgName}';\nimport { jsx } from '${pkgName}/jsx-runtime';\n\`\`\``;
   return `# ${pkgName}
 
-Native strict TypeScript sources of React and React-DOM from
-[\`facebook/react\`](https://github.com/facebook/react) (${VERSION}, \`${UPSTREAM_COMMIT}\`).
+Native strict TypeScript sources of ${isDom ? "React-DOM" : "React"} from
+[\`facebook/react\`](https://github.com/facebook/react) (19.3.0, \`${UPSTREAM_COMMIT}\`).
 
 Ships **uncompiled \`.ts\` sources only** — no JavaScript build output, no \`any\`,
 no \`__DEV__\` branches. All entry points point directly at \`.ts\` files.
+${isDom ? "\nCompanion package: `@blitzts/react` (React core + shared internals, shared as the single runtime instance).\n" : ""}
+\`\`\`bash\nnpm install ${pkgName}@${version}${isDom ? ` @blitzts/react@${version}` : ""}\n\`\`\`
 
-\`\`\`bash
-npm install ${pkgName}@${version}
-\`\`\`
-
-\`\`\`ts
-import { createElement, useState } from '${pkgName}';
-import { createRoot } from '${pkgName}/react-dom';
-\`\`\`
-
-Subpath exports: \`.\`, \`./jsx-runtime\`, \`./jsx-dev-runtime\`, \`./react-dom\`,
-\`./react-dom/client\`, \`./react-dom/server\`, \`./react-dom/static\`, plus the
-internal source directories (\`./shared/*\`, \`./scheduler/*\`, \`./react-reconciler/*\`,
-\`./react-client/*\`, \`./react-dom-bindings/*\`, \`./react-server/*\`).
+${usage}
 
 Generated by \`node tools/publish/cli.mjs\`.
 `;
@@ -375,8 +384,7 @@ function main() {
   const args = parseArgs(process.argv);
   const scope = args.scope ? (args.scope.startsWith("@") ? args.scope : `@${args.scope}`) : "";
   const inputRoot = path.resolve(ROOT, args.in);
-  const packageRoot = path.resolve(ROOT, args.out, "react");
-  const pkgName = scope ? `${scope}/react` : "react";
+  const outRoot = path.resolve(ROOT, args.out);
   syncUpstream(inputRoot, args.sync);
 
   if (args.cleanup) {
@@ -388,69 +396,97 @@ function main() {
     if (list.length === 1 && list[0] === "react") return;
   }
 
-  fs.rmSync(packageRoot, { recursive: true, force: true });
-  fs.mkdirSync(packageRoot, { recursive: true });
-  const license = fs.readFileSync(path.join(ROOT, "LICENSE"), "utf8");
-
-  let total = 0;
-  for (const pkg of CORE_PACKAGES) {
+  // 1. Build the virtual single-tree layout of converted native TS sources.
+  const fileMap = new Map();
+  for (const pkg of SOURCE_PACKAGES) {
     const srcDir = path.join(inputRoot, pkg);
-    const destDir = pkg === "react" ? packageRoot : path.join(packageRoot, pkg);
-    fs.mkdirSync(destDir, { recursive: true });
     for (const file of collectJsFiles(srcDir)) {
-      const rel = path.relative(srcDir, file).replace(/\.js$/, ".ts");
-      const dest = path.join(destDir, rel);
-      const ts = convertFlowToTs(fs.readFileSync(file, "utf8"), file);
-      const rewritten = rewriteImports(ts, path.dirname(dest), packageRoot);
-      fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.writeFileSync(dest, rewritten);
-      total++;
+      const virtualRel = path.posix.join(pkg, path.relative(srcDir, file).split(path.sep).join("/").replace(/\.js$/, ".ts"));
+      fileMap.set(virtualRel, convertFlowToTs(fs.readFileSync(file, "utf8"), file));
     }
   }
+  const fixes = applyScriptcFixes(fileMap);
 
-  const fixes = applyScriptcFixes(packageRoot);
-  const pkgJson = {
-    name: pkgName,
-    version: args.version,
-    description: "React and React-DOM as native strict TypeScript sources for scriptc AOT + Blitz DOM.",
-    keywords: ["react", "react-dom", "scriptc", "blitz", "typescript"],
-    homepage: "https://react.dev/",
-    license: "MIT",
-    type: "module",
-    main: "./index.ts",
-    types: "./index.ts",
-    exports: buildExports(inputRoot, packageRoot),
-    files: ["LICENSE", "README.md", "**/*.ts"],
-    sideEffects: false,
-    repository: {
-      type: "git",
-      url: "https://github.com/blitzts-projects/react.git",
-      directory: "dist/npm/react",
-    },
-  };
-  fs.writeFileSync(path.join(packageRoot, "package.json"), JSON.stringify(pkgJson, null, 2) + "\n");
-  fs.writeFileSync(path.join(packageRoot, "LICENSE"), license);
-  fs.writeFileSync(path.join(packageRoot, "README.md"), readmeFor(pkgName, args.version));
-
-  console.log(`Generated ${pkgName}@${args.version}: ${total} native .ts files, ${Object.keys(pkgJson.exports).length} exports`);
+  // 2. Materialize each npm package with sibling-relative cross-package imports.
+  const license = fs.readFileSync(path.join(ROOT, "LICENSE"), "utf8");
+  const summaries = [];
+  for (const target of TARGETS) {
+    const pkgDir = path.join(outRoot, target.name);
+    fs.rmSync(pkgDir, { recursive: true, force: true });
+    fs.mkdirSync(pkgDir, { recursive: true });
+    const sourceSet = new Set(target.sources);
+    let count = 0;
+    for (const [virtualRel, code] of fileMap) {
+      if (!sourceSet.has(virtualRel.split("/")[0])) continue;
+      const dest = diskPath(virtualRel, outRoot);
+      const rewritten = rewriteImports(code, virtualRel, fileMap, outRoot);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, rewritten);
+      count++;
+    }
+    const pkgName = scope ? `${scope}/${target.name}` : target.name;
+    const pkgJson = {
+      name: pkgName,
+      version: args.version,
+      description: isDom(target)
+        ? "React-DOM as native strict TypeScript sources for scriptc AOT + Blitz DOM."
+        : "React core as native strict TypeScript sources for scriptc AOT + Blitz DOM.",
+      keywords: ["react", "react-dom", "scriptc", "blitz", "typescript"],
+      homepage: "https://react.dev/",
+      license: "MIT",
+      type: "module",
+      main: "./index.ts",
+      types: "./index.ts",
+      exports: buildExports(target, inputRoot, outRoot),
+      files: ["LICENSE", "README.md", "**/*.ts"],
+      sideEffects: false,
+      repository: {
+        type: "git",
+        url: "https://github.com/blitzts-projects/react.git",
+        directory: `dist/npm/${target.name}`,
+      },
+    };
+    if (isDom(target)) {
+      const coreName = scope ? `${scope}/react` : "react";
+      pkgJson.dependencies = { [coreName]: `^${args.version}` };
+    }
+    fs.writeFileSync(path.join(pkgDir, "package.json"), JSON.stringify(pkgJson, null, 2) + "\n");
+    fs.writeFileSync(path.join(pkgDir, "LICENSE"), license);
+    fs.writeFileSync(path.join(pkgDir, "README.md"), readmeFor(pkgName, args.version, isDom(target)));
+    summaries.push({ pkgDir, pkgName, count, pkgJson });
+    console.log(`Generated ${pkgName}@${args.version}: ${count} native .ts files, ${Object.keys(pkgJson.exports).length} exports`);
+  }
   if (fixes.length) console.log(`Applied ${fixes.length} scriptc static fixes: ${fixes.join(", ")}`);
 
   if (args.verify) {
-    const { errors, fileCount } = verifyPackage(packageRoot, pkgJson);
-    if (errors.length) {
-      console.error(`VERIFY FAILED (${errors.length} errors):`);
-      for (const err of errors.slice(0, 20)) console.error(`  - ${err}`);
+    let failed = false;
+    for (const { pkgDir, pkgJson } of summaries) {
+      const { errors, fileCount } = verifyPackage(pkgDir, pkgJson, outRoot);
+      if (errors.length) {
+        failed = true;
+        console.error(`VERIFY FAILED for ${pkgJson.name} (${errors.length} errors):`);
+        for (const err of errors.slice(0, 20)) console.error(`  - ${err}`);
+      } else {
+        console.log(`Verify OK ${pkgJson.name}: ${fileCount} .ts files, 0 .js, 0 \`any\`, 0 \`__DEV__\`, all imports/exports resolve.`);
+      }
+    }
+    if (failed) {
       process.exitCode = 1;
       return;
     }
-    console.log(`Verify OK: ${fileCount} .ts files, 0 .js, 0 \`any\`, 0 \`__DEV__\`, all imports/exports resolve.`);
   }
 
   if (!args.publish && !args.pack) {
     console.log(`\nNext: node tools/publish/cli.mjs --pack   |   --scope ${scope} --access public --publish --yes`);
     return;
   }
-  if (!npmPublish(packageRoot, pkgName, args)) process.exitCode = 1;
+  for (const { pkgDir, pkgName } of summaries) {
+    if (!npmPublish(pkgDir, pkgName, args)) process.exitCode = 1;
+  }
+}
+
+function isDom(target) {
+  return target.name === "react-dom";
 }
 
 main();

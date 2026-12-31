@@ -1,4 +1,4 @@
-name: Publish native TS package
+name: Publish native TS packages
 
 on:
   workflow_dispatch:
@@ -25,7 +25,7 @@ on:
       version:
         description: 'package version'
         required: false
-        default: '19.3.0'
+        default: '19.3.1'
         type: string
       cleanup:
         description: 'comma-separated packages to unpublish before publishing (e.g. react,jest-react)'
@@ -62,7 +62,7 @@ jobs:
           REGISTRY: ${{ inputs.registry }}
         run: |
           if [ -n "$REGISTRY" ]; then npm whoami --registry "$REGISTRY"; else npm whoami; fi
-      - name: Publish single @blitzts/react native TS package
+      - name: Publish @blitzts/react and @blitzts/react-dom native TS packages
         env:
           SCOPE: ${{ inputs.scope }}
           REGISTRY: ${{ inputs.registry }}
