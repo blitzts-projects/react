@@ -377,6 +377,8 @@ function main() {
       type: "module",
     };
     delete published.private;
+    // Native TS packages must never run upstream build/prepare/publish hooks.
+    delete published.scripts;
 
     const main = pkg.main ? toTsSpecifier(pkg.main, files) : (files.has("index.ts") ? "./index.ts" : null);
     if (main) {
@@ -458,6 +460,15 @@ function main() {
 
   const npmCmd = process.platform === "win32" ? "npm.cmd" : "npm";
   for (const item of summary) {
+    if (args.publish) {
+      const viewArgs = ["view", `${item.name}@${item.version}`, "version"];
+      if (args.registry) viewArgs.push("--registry", args.registry);
+      const view = spawnSync(npmCmd, viewArgs, { encoding: "utf8" });
+      if (view.status === 0 && view.stdout.trim()) {
+        console.log(`\nSkip ${item.name}@${item.version} (already published)`);
+        continue;
+      }
+    }
     const npmArgs = args.pack
       ? ["pack", "--dry-run", item.dir]
       : ["publish", item.dir, "--tag", args.tag];
