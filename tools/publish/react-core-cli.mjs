@@ -94,6 +94,7 @@ function buildGlobals() {
       'export type LazyComponent<T, P> = import("./react/src/ReactLazy.ts").LazyComponent<T, P>;')
     .replace("export export type", "export type")
     .replaceAll("__DEV__", "DEV_FLAG")
+    .replace("[key: symbol]: DynamicValue", "")
     + "\n" +
     "\ndeclare global {\n  interface ErrorConstructor {\n    prepareStackTrace?: unknown;\n  }\n}\n" +
     "export const setImmediate: (cb: () => void) => number = (cb) => setTimeout(cb, 0) as unknown as number;\n";
@@ -361,10 +362,96 @@ function rewriteForStaticLayout(code, rel) {
   }
   if (rel === "react-reconciler/src/ReactFiberWorkLoop.ts") {
     code = code.replace("as new () => Map<unknown, Set<unknown>>", "as new () => Map<Wakeable, Set<unknown>>");
+    code = code.replace("let retryCache: WeakSet<Wakeable> | Set<Wakeable> | null;", "let retryCache: Set<Wakeable> | null;");
+    code = code.replaceAll("retryCache = (boundaryFiber.stateNode as Set<Wakeable> | WeakSet<Wakeable> | null);",
+      "retryCache = (boundaryFiber.stateNode as Set<Wakeable> | null);");
   }
   if (rel === "react-reconciler/src/ReactFiberRootScheduler.ts" || rel === "react-reconciler/src/ReactFiberTransition.ts") {
     code = code.replace(/(=\s*(?:root|firstScheduledRoot|lastScheduledRoot|scheduledRoot|nextRoot)\.next)(;|\b)/g, "$1 as FiberRoot | null$2");
   }
+  if (rel === "shared/ReactSymbols.ts") {
+    code = code.replace("const MAYBE_ITERATOR_SYMBOL = Symbol.iterator;\n", "");
+    code = code.replace("const FAUX_ITERATOR_SYMBOL",
+      "interface MaybeIterableObj {\n  [Symbol.iterator]?: unknown;\n  \"@@iterator\"?: unknown;\n}\nconst FAUX_ITERATOR_SYMBOL");
+    code = code.replace("const iterable = maybeIterable as Record<string | symbol, unknown>;",
+      "const iterable = maybeIterable as MaybeIterableObj;");
+    code = code.replace("MAYBE_ITERATOR_SYMBOL && iterable[MAYBE_ITERATOR_SYMBOL]",
+      "Symbol.iterator && iterable[Symbol.iterator]");
+    code = code.replaceAll("((iterable: unknown) => Iterator<unknown> | null | undefined) | null | undefined", "unknown");
+    code = code.replaceAll("(iterable: unknown) => Iterator<unknown> | null | undefined", "unknown");
+  }
+  if (rel === "shared/ReactTypes.ts") {
+    code = code.replace("export type ReactFragment = ReactEmpty | Iterable<React$Node>;", "export type ReactFragment = unknown;");
+    code = code.replace("  children?: Iterable<SuspenseListRow> | AsyncIterable<SuspenseListRow>;", "  children?: unknown;");
+    code = code.replace(/export type Awaited<T> = [\s\S]*?\n(?=export type ReactCallSite)/, "export type Awaited<T> = unknown;\n");
+  }
+  if (rel === "react/src/ReactChildren.ts") {
+    code = code.replace("      const iterableChildren: Iterable<React$Node> & {\n        entries: unknown;\n      } = children as Iterable<unknown> & { entries: unknown; };",
+      "      const iterableChildren = children;");
+  }
+  if (rel === "react-reconciler/src/ReactChildFiber.ts") {
+    code = code.replace("    const newChildren = iteratorFn(newChildrenIterable);",
+      "    const newChildren = (iteratorFn as (arg: unknown) => unknown)(newChildrenIterable);");
+    code = code.replaceAll("(newChild as Record<string | symbol, unknown>)[ASYNC_ITERATOR]",
+      "(newChild as { [Symbol.asyncIterator]?: unknown })[Symbol.asyncIterator]");
+    code = code.replace("((newChildrenIterable as unknown as Record<string | symbol, unknown>)[ASYNC_ITERATOR] as () => unknown)()",
+      "((newChildrenIterable as { [Symbol.asyncIterator]?: unknown })[Symbol.asyncIterator] as () => unknown)()");
+    code = code.replace("(elementType as Record<string | symbol, unknown>).$$typeof === REACT_LAZY_TYPE",
+      "(elementType as { $$typeof: unknown }).$$typeof === REACT_LAZY_TYPE");
+    code = code.replace("((newChild as Record<string | symbol, unknown>)._debugInfo as ReactDebugInfo | null | undefined)",
+      "((newChild as { _debugInfo: unknown })._debugInfo as ReactDebugInfo | null | undefined)");
+  }
+  if (rel === "react-reconciler/src/ReactCapturedValue.ts") {
+    code = code.replace("CapturedStacks.get(value);", "CapturedStacks.get(value as object);");
+    code = code.replace("CapturedStacks.set(value, captured);", "CapturedStacks.set(value as object, captured);");
+  }
+  if (rel === "react-reconciler/src/ReactFiberHooks.ts") {
+    code = code.replace("  next: Update<S, A>;", "  next: unknown;");
+    code = code.replace("  next: ActionStateQueueNode<S, P>;", "  next: unknown;");
+    code = code.replace("    let update = first;\n    let didReadFromEntangledAsyncAction = false;",
+      "    let update = first as Update<S, A>;\n    let didReadFromEntangledAsyncAction = false;");
+    code = code.replaceAll("update = update.next;", "update = update.next as Update<S, A>;");
+    code = code.replaceAll("const first = last.next;", "const first = last.next as ActionStateQueueNode<S, P>;");
+    code = code.replace("const next = first.next;", "const next = first.next as ActionStateQueueNode<S, P>;");
+    code = code.replace("actionNode = actionNode.next;", "actionNode = actionNode.next as ActionStateQueueNode<S, P>;");
+  }
+  if (rel === "react-reconciler/src/ReactFiberClassUpdateQueue.ts") {
+    code = code.replace("  next: Update<State> | null;", "  next: unknown;");
+    code = code.replace("  baseState: State;", "  baseState: unknown;");
+    code = code.replace("const firstPendingUpdate = lastPendingUpdate.next;",
+      "const firstPendingUpdate = lastPendingUpdate.next as Update<State> | null;");
+    code = code.replace("update = update.next;\n      if (update === null)",
+      "update = update.next as Update<State> | null;\n      if (update === null)");
+    code = code.replace("newState = (getStateFromUpdate(workInProgress, queue, update, newState, props, instance) as State);",
+      "newState = getStateFromUpdate(workInProgress, queue, update, newState, props, instance);");
+    code = code.replace("queue.baseState = newBaseState as unknown as State;", "queue.baseState = newBaseState;");
+  }
+  if (rel === "react-reconciler/src/ReactFiberReconciler.ts") {
+    code = code.replace("  const internals: Object = {", `  const internals: {
+    bundleType: number;
+    version: unknown;
+    rendererPackageName: unknown;
+    currentDispatcherRef: unknown;
+    reconcilerVersion: unknown;
+    rendererConfig?: unknown;
+    getLaneLabelMap?: unknown;
+    injectProfilingHooks?: unknown;
+  } = {`);
+    code = code.replaceAll("(internals as Record<string | symbol, unknown>).rendererConfig =", "internals.rendererConfig =");
+    code = code.replaceAll("(internals as Record<string | symbol, unknown>).getLaneLabelMap =", "internals.getLaneLabelMap =");
+    code = code.replaceAll("(internals as Record<string | symbol, unknown>).injectProfilingHooks =", "internals.injectProfilingHooks =");
+  }
+  if (rel === "react-reconciler/src/ReactFiberDevToolsHook.ts") {
+    code = code.replace("(hook! as Record<string | symbol, unknown>).isDisabled", "(hook! as { isDisabled?: unknown }).isDisabled");
+    code = code.replace("(hook! as DynamicValue).supportsFiber", "(hook! as { supportsFiber?: unknown }).supportsFiber");
+  }
+  if (rel === "scheduler/src/forks/Scheduler.ts") {
+    code = code.replace("  return (function (this: unknown) {\n    var previousPriorityLevel = currentPriorityLevel;\n    currentPriorityLevel = parentPriorityLevel;\n    try {\n      return callback.apply(this, (arguments as unknown as []));",
+      "  return (function (this: unknown, ...args: Array<unknown>) {\n    var previousPriorityLevel = currentPriorityLevel;\n    currentPriorityLevel = parentPriorityLevel;\n    try {\n      return (callback as (this: unknown, ...args: Array<unknown>) => unknown).apply(this, args);");
+  }
+  // scriptc only lowers string/number index signatures; symbol-keyed casts were
+  // Flow-to-TS artifacts used to reach ordinary string properties.
+  code = code.replaceAll("Record<string | symbol, unknown>", "Record<string, unknown>");
   return code;
 }
 
