@@ -1,13 +1,16 @@
 /**
- * Vite configuration bridge for the native TS/TSX builder.
+ * Vite / Rsbuild configuration bridge for the native TS/TSX builder.
  *
- * Loads `vite.config.*` via Vite's own `loadConfigFromFile` / `resolveConfig`
- * and reads `.env` via `loadEnv`, without ever invoking `vite build` or emitting
- * JavaScript. Only configuration values (root, alias, define, env, css, input)
- * are consumed by the TS-to-TS pipeline.
+ * Loads `vite.config.*` via Vite's `loadConfigFromFile` / `resolveConfig`, or
+ * `rsbuild.config.*` via Rsbuild's `loadConfig` / `loadEnv`, and consumes only
+ * static configuration values (root, alias, define, env, css, input, HTML
+ * template). Neither `vite build` nor `rsbuild build` is ever invoked, and no
+ * JavaScript is emitted.
  */
 import fs from "node:fs";
 import path from "node:path";
+import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 
 let vitePromise = null;
 async function loadVite() {
@@ -148,6 +151,7 @@ export async function loadViteNativeConfig(opts = {}) {
   if (typeof input !== "string") input = undefined;
 
   return {
+    bundler: "vite",
     configFile: loaded?.path || "",
     root: projectRoot,
     mode,
@@ -162,6 +166,173 @@ export async function loadViteNativeConfig(opts = {}) {
   };
 }
 
+/**
+ * Detect which bundler's config to load: explicit --bundler, explicit --config
+ * filename, or auto-discovery of rsbuild.config.* / vite.config.* in root.
+ */
+export function detectBundler(root, configFile = "", explicit = "auto") {
+  if (explicit && explicit !== "auto") {
+    if (explicit !== "vite" && explicit !== "rsbuild") {
+      throw new Error(`Unknown bundler '${explicit}' (expected: vite, rsbuild, auto)`);
+    }
+    return explicit;
+  }
+  const base = configFile ? path.basename(configFile) : "";
+  if (/^rsbuild\.config\./.test(base)) return "rsbuild";
+  if (/^vite\.config\./.test(base)) return "vite";
+  const rsbuildFiles = [
+    "rsbuild.config.ts", "rsbuild.config.mts", "rsbuild.config.js",
+    "rsbuild.config.mjs", "rsbuild.config.cjs", "rsbuild.config.cts",
+  ];
+  const viteFiles = [
+    "vite.config.ts", "vite.config.mts", "vite.config.js",
+    "vite.config.mjs", "vite.config.cjs", "vite.config.cts",
+  ];
+  const rootDir = configFile ? path.dirname(path.resolve(configFile)) : path.resolve(root || process.cwd());
+  for (const name of rsbuildFiles) if (fs.existsSync(path.join(rootDir, name))) return "rsbuild";
+  for (const name of viteFiles) if (fs.existsSync(path.join(rootDir, name))) return "vite";
+  return "vite";
+}
+
+/** Resolve @rsbuild/core from the target project so its own version is used. */
+async function loadRsbuild(root) {
+  try {
+    const req = createRequire(path.join(root, "package.json"));
+    return await import(pathToFileURL(req.resolve("@rsbuild/core")).href);
+  } catch (err) {
+    try {
+      return await import("@rsbuild/core");
+    } catch {
+      throw new Error(`Failed to load @rsbuild/core (install it in the project): ${err.message}`);
+    }
+  }
+}
+
+export function normalizeRsbuildAliases(aliasConfig, root) {
+  let raw = aliasConfig;
+  if (typeof raw === "function") {
+    const collected = raw({});
+    raw = collected && typeof collected === "object" ? collected : {};
+  }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [];
+  const out = [];
+  for (const [find, value] of Object.entries(raw)) {
+    if (value === false || value === undefined || value === null) continue;
+    const replacement = Array.isArray(value) ? value.find((v) => typeof v === "string") : value;
+    if (typeof replacement !== "string") continue;
+    out.push({ find, replacement: path.isAbsolute(replacement) ? replacement : path.resolve(root, replacement) });
+  }
+  return out.sort((a, b) => b.find.length - a.find.length);
+}
+
+/** Load Rsbuild config + public env vars without invoking rsbuild build. */
+export async function loadRsbuildNativeConfig(opts = {}) {
+  const rsbuild = await loadRsbuild(path.resolve(opts.root || process.cwd()));
+  const mode = opts.mode || "production";
+  const explicit = opts.configFile ? path.resolve(opts.configFile) : undefined;
+  const cwd = opts.root
+    ? path.resolve(opts.root)
+    : explicit
+      ? path.dirname(explicit)
+      : process.cwd();
+
+  const loaded = await rsbuild.loadConfig({ cwd, path: explicit, envMode: mode });
+  const raw = loaded?.content ?? {};
+  const projectRoot = opts.root
+    ? path.resolve(opts.root)
+    : raw.root
+      ? path.resolve(cwd, raw.root)
+      : explicit
+        ? path.dirname(explicit)
+        : cwd;
+
+  const envResult = rsbuild.loadEnv({
+    cwd: projectRoot,
+    mode,
+    prefixes: [opts.envPrefix || "PUBLIC_"],
+  });
+  const defines = {};
+  defines.MODE = mode;
+  defines.DEV = mode === "development";
+  defines.PROD = mode !== "development";
+  defines.BASE_URL = raw.output?.assetPrefix || "/";
+  const warnings = [];
+
+  // Rsbuild's loadEnv().publicVars uses both `process.env.PUBLIC_*` and
+  // `import.meta.env.PUBLIC_*` keys with JSON literal values.
+  for (const [key, expr] of Object.entries(envResult.publicVars || {})) {
+    const bare = key.replace(/^import\.meta\.env\./, "").replace(/^process\.env\./, "");
+    try {
+      defines[bare] = parseDefineExpression(expr, key);
+    } catch (err) {
+      warnings.push(err.message);
+    }
+  }
+  for (const [key, expr] of Object.entries(raw.source?.define || {})) {
+    const bare = key.replace(/^import\.meta\.env\./, "").replace(/^process\.env\./, "");
+    try {
+      defines[bare] = parseDefineExpression(expr, key);
+    } catch (err) {
+      warnings.push(err.message);
+    }
+  }
+  for (const [key, value] of Object.entries(opts.extraDefines || {})) defines[key] = value;
+
+  const aliases = normalizeRsbuildAliases(raw.resolve?.alias ?? raw.source?.alias, projectRoot);
+  if (opts.defaultRuntimeAliases !== false) {
+    aliases.push(
+      { find: "react-dom/client", replacement: "@blitzts/react-dom" },
+      { find: "react-dom", replacement: "@blitzts/react-dom" },
+      { find: "react", replacement: "@blitzts/react" },
+    );
+  }
+
+  let input = raw.source?.entry;
+  if (Array.isArray(input)) input = input[0];
+  else if (input && typeof input === "object") input = Object.values(input)[0];
+  if (typeof input !== "string") input = undefined;
+
+  const htmlTitle = typeof raw.html?.title === "string" ? raw.html.title : undefined;
+  const templateValue = raw.html?.template;
+  const htmlTemplate = typeof templateValue === "string"
+    ? path.resolve(projectRoot, templateValue)
+    : "";
+  if (templateValue && typeof templateValue !== "string") {
+    warnings.push("html.template as a function is not statically resolved; using project HTML candidates");
+  }
+
+  return {
+    bundler: "rsbuild",
+    configFile: loaded?.filePath || "",
+    root: projectRoot,
+    mode,
+    defines,
+    aliases,
+    cssConfig: raw.output?.cssModules || {},
+    publicDir: raw.server?.publicDir ? path.resolve(projectRoot, raw.server.publicDir) : path.join(projectRoot, "public"),
+    envDir: projectRoot,
+    envPrefix: opts.envPrefix || "PUBLIC_",
+    input: input ? path.resolve(projectRoot, input) : undefined,
+    htmlTemplate,
+    htmlMeta: {
+      title: htmlTitle,
+      mountId: raw.html?.mountId || "root",
+      assetPrefix: raw.output?.assetPrefix || "/",
+      entryName: "index",
+      templateParameters: raw.html?.templateParameters || {},
+    },
+    warnings,
+  };
+}
+
+/** Unified config loader: auto-detects Vite vs Rsbuild. */
+export async function loadNativeConfig(opts = {}) {
+  const bundler = detectBundler(opts.root, opts.configFile, opts.bundler);
+  return bundler === "rsbuild"
+    ? loadRsbuildNativeConfig(opts)
+    : loadViteNativeConfig(opts);
+}
+
 /** Extract <script type="module" src="..."> entry from an index.html. */
 export function extractHtmlEntry(htmlPath) {
   const html = fs.readFileSync(htmlPath, "utf8");
@@ -169,9 +340,19 @@ export function extractHtmlEntry(htmlPath) {
   return match ? path.resolve(path.dirname(htmlPath), match[1]) : undefined;
 }
 
+/** Rsbuild's built-in HTML template when html.template is not configured. */
+export const RSBUILD_DEFAULT_HTML = `<!DOCTYPE html>
+<html>
+  <head></head>
+  <body>
+    <div id="<%= mountId %>"></div>
+  </body>
+</html>
+`;
+
 /**
- * Discover the Vite HTML template used as `init({ html })`:
- * explicit override -> <root>/index.html (Vite's standard HTML entry) ->
+ * Discover the HTML template used as `init({ html })`:
+ * explicit override -> Rsbuild html.template -> <root>/index.html ->
  * <publicDir>/index.html -> first <publicDir>/*.html.
  */
 export function findHtmlTemplate(config, override = "") {
@@ -179,6 +360,10 @@ export function findHtmlTemplate(config, override = "") {
     const explicit = path.resolve(override);
     if (!fs.existsSync(explicit)) throw new Error(`No such HTML template: ${explicit}`);
     return explicit;
+  }
+  if (config.htmlTemplate) {
+    if (!fs.existsSync(config.htmlTemplate)) throw new Error(`No such HTML template: ${config.htmlTemplate}`);
+    return config.htmlTemplate;
   }
   const candidates = [path.join(config.root, "index.html"), path.join(config.publicDir, "index.html")];
   if (fs.existsSync(config.publicDir) && fs.statSync(config.publicDir).isDirectory()) {
@@ -190,18 +375,40 @@ export function findHtmlTemplate(config, override = "") {
 }
 
 /**
- * Normalise a Vite HTML template for Blitz's `init({ html })`:
- * - substitute `%KEY%` placeholders from Vite env / defines
+ * Normalise a Vite / Rsbuild HTML template for Blitz's `init({ html })`:
+ * - substitute Vite `%KEY%` and Rsbuild EJS `<%= key %>` / `<%- key %>` placeholders
+ * - apply Rsbuild html.title when the template has no <title>
  * - strip <script> tags (Blitz does not execute JS)
  * - report external stylesheet links (Blitz does not fetch them)
  */
-export function prepareHtmlTemplate(html, defines = {}) {
+export function prepareHtmlTemplate(html, defines = {}, config = {}) {
   const warnings = [];
+  const meta = config.htmlMeta || {};
+  const values = {
+    mountId: "root",
+    assetPrefix: "/",
+    entryName: "index",
+    ...meta.templateParameters,
+    ...defines,
+    ...(meta.title !== undefined ? { title: meta.title } : {}),
+    ...(meta.mountId !== undefined ? { mountId: meta.mountId } : {}),
+    ...(meta.assetPrefix !== undefined ? { assetPrefix: meta.assetPrefix } : {}),
+    ...(meta.entryName !== undefined ? { entryName: meta.entryName } : {}),
+  };
   let out = html.replace(/%([A-Za-z_][\w]*)%/g, (match, key) => {
-    if (Object.prototype.hasOwnProperty.call(defines, key)) return String(defines[key]);
-    warnings.push(`HTML placeholder %${key}% has no matching Vite env/define value`);
+    if (Object.prototype.hasOwnProperty.call(values, key)) return String(values[key]);
+    warnings.push(`HTML placeholder %${key}% has no matching env/define value`);
     return "";
   });
+  out = out.replace(/<%[=-]\s*([A-Za-z_][\w.]*)\s*%>/g, (match, key) => {
+    if (Object.prototype.hasOwnProperty.call(values, key)) return String(values[key]);
+    warnings.push(`HTML template parameter <${match}> has no matching value`);
+    return "";
+  });
+  if (config.bundler === "rsbuild" && values.title !== undefined && !/<title\b/i.test(out)) {
+    const titleTag = `<title>${String(values.title)}</title>`;
+    out = /<\/head>/i.test(out) ? out.replace(/<\/head>/i, `  ${titleTag}\n  </head>`) : titleTag + "\n" + out;
+  }
   out = out.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "");
   out = out.replace(/<script\b[^>]*\/\s*>/gi, "");
   if (/<link\b[^>]*rel\s*=\s*["']stylesheet["']/i.test(out)) {

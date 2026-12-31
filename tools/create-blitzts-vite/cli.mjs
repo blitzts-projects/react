@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * Scaffold a Vite-syntax starter project preconfigured for zero-JS native TS builds.
+ * Scaffold a Vite or Rsbuild starter project preconfigured for zero-JS native TS builds.
  *
  * Usage (after publishing as @blitzts/create-vite):
  *   npm create @blitzts/vite@latest my-app
- *   npm create @blitzts/vite@latest my-app -- --template vanilla
+ *   npm create @blitzts/vite@latest my-app -- --bundler rsbuild --template vanilla
  *
  * In-repo usage:
  *   node tools/create-blitzts-vite/cli.mjs my-app
- *   node tools/create-blitzts-vite/cli.mjs /tmp/my-app \
+ *   node tools/create-blitzts-vite/cli.mjs /tmp/my-app --bundler rsbuild \
  *     --codemod tools/vite-native-codemod/cli.mjs --install
  */
 import fs from "node:fs";
@@ -19,11 +19,13 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_DIR = path.join(HERE, "template");
 const TEMPLATES = new Set(["react", "vanilla"]);
+const BUNDLERS = new Set(["vite", "rsbuild"]);
 
 export function parseArgs(argv) {
   const opts = {
     dir: "",
     template: "react",
+    bundler: "vite",
     name: "",
     codemod: "",
     ffi: "",
@@ -59,6 +61,7 @@ export function parseArgs(argv) {
     if (i + 1 >= argv.length) throw new Error(`Missing value for --${key}`);
     const value = argv[++i];
     if (key === "template") opts.template = value;
+    else if (key === "bundler") opts.bundler = value;
     else if (key === "name") opts.name = value;
     else if (key === "codemod") opts.codemod = value;
     else if (key === "ffi") opts.ffi = value;
@@ -66,6 +69,9 @@ export function parseArgs(argv) {
   }
   if (!TEMPLATES.has(opts.template)) {
     throw new Error(`Unknown template '${opts.template}' (expected: ${[...TEMPLATES].join(", ")})`);
+  }
+  if (!BUNDLERS.has(opts.bundler)) {
+    throw new Error(`Unknown bundler '${opts.bundler}' (expected: ${[...BUNDLERS].join(", ")})`);
   }
   return opts;
 }
@@ -96,12 +102,13 @@ function resolveCodemodScript(opts, targetDir) {
   return toPosix(raw);
 }
 
+/** Collect template files relative to dir, skipping top-level variant folders. */
 function collectTemplateFiles(dir, prefix = "") {
   const out = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
     const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
     if (entry.isDirectory()) {
-      if (TEMPLATES.has(entry.name) && prefix === "") continue;
+      if (prefix === "" && (TEMPLATES.has(entry.name) || BUNDLERS.has(entry.name))) continue;
       out.push(...collectTemplateFiles(path.join(dir, entry.name), rel));
     } else {
       out.push(rel);
@@ -115,9 +122,18 @@ const REACT_DEV_DEPS = {
   "@blitzts/react-dom": "^19.3.7",
   "@types/react": "^19.3.0",
   "@types/react-dom": "^19.3.0",
-  "@vitejs/plugin-react": "^6.4.0",
   react: "^19.3.0",
   "react-dom": "^19.3.0",
+};
+
+const BUNDLER_CORE_DEPS = {
+  vite: { vite: "^8.4.6" },
+  rsbuild: { "@rsbuild/core": "^2.4.0" },
+};
+
+const BUNDLER_PLUGIN_DEPS = {
+  vite: { "@vitejs/plugin-react": "^6.4.0" },
+  rsbuild: { "@rsbuild/plugin-react": "^2.1.2" },
 };
 
 function renderFile(content, vars, rel) {
@@ -128,8 +144,15 @@ function renderFile(content, vars, rel) {
   text = text.replace(/ +&&/g, " &&");
   if (rel === "package.json") {
     const pkg = JSON.parse(text);
+    if (vars.__BUNDLER_ID__ === "rsbuild") delete pkg.devDependencies.vite;
+    else delete pkg.devDependencies["@rsbuild/core"];
+    pkg.devDependencies = { ...pkg.devDependencies, ...BUNDLER_CORE_DEPS[vars.__BUNDLER_ID__] };
     if (vars.__TEMPLATE__ === "react") {
-      pkg.devDependencies = { ...pkg.devDependencies, ...REACT_DEV_DEPS };
+      pkg.devDependencies = {
+        ...pkg.devDependencies,
+        ...REACT_DEV_DEPS,
+        ...BUNDLER_PLUGIN_DEPS[vars.__BUNDLER_ID__],
+      };
     }
     pkg.devDependencies = Object.fromEntries(
       Object.entries(pkg.devDependencies).sort(([a], [b]) => a.localeCompare(b)),
@@ -143,6 +166,7 @@ function renderFile(content, vars, rel) {
  * @param {object} opts
  * @param {string} opts.dir Target project directory.
  * @param {string} [opts.template] 'react' (default) or 'vanilla'.
+ * @param {string} [opts.bundler] 'vite' (default) or 'rsbuild'.
  * @param {string} [opts.name] npm package name (defaults to directory basename).
  * @param {string} [opts.codemod] Path to vite-native-codemod/cli.mjs.
  * @param {string} [opts.ffi] FFI json path used by native:build.
@@ -156,31 +180,64 @@ export function createProject(opts) {
     throw new Error(`Target directory '${targetDir}' is not empty (use --force to add files)`);
   }
   const template = opts.template || "react";
+  const bundler = opts.bundler || "vite";
   const name = opts.name || toPackageName(targetDir);
   const codemodScript = resolveCodemodScript(opts, targetDir);
   const codemodCli = codemodScript.includes(" ") ? `node "${codemodScript}"` : `node ${codemodScript}`;
   const isReact = template === "react";
+  const isRsbuild = bundler === "rsbuild";
   const entryExt = isReact ? "tsx" : "ts";
   const vars = {
     __PROJECT_NAME__: name,
     __TEMPLATE__: template,
+    __BUNDLER_ID__: bundler,
+    __BUNDLER__: isRsbuild ? "Rsbuild" : "Vite",
+    __CONFIG_FILE__: isRsbuild ? "rsbuild.config.ts" : "vite.config.ts",
+    __DEV_CMD__: isRsbuild ? "rsbuild dev" : "vite",
+    __PREVIEW_CMD__: isRsbuild ? "rsbuild preview" : "vite preview",
+    __ENV_TYPES__: isRsbuild ? "@rsbuild/core/types" : "vite/client",
+    __ENV_PREFIX__: isRsbuild ? "PUBLIC_" : "VITE_",
+    __HTML_DESC__: isRsbuild ? "EJS `<%= mountId %>`，html.title 自动注入" : "`%VITE_APP_TITLE%` 占位符",
+    __HTML_VAR_DESC__: isRsbuild ? "html.template / html.title" : "`%VITE_*%` 占位符",
+    __HMR_API__: isRsbuild ? "import.meta.webpackHot" : "import.meta.hot",
     __CODEMOD_CLI__: codemodCli,
     __FFI_PATH__: opts.ffi || "node_modules/@blitzts/dom/ffi.json",
     __JSX_RUNTIME_FLAG__: isReact ? "--jsx-runtime-import @blitzts/react" : "",
     __VITE_JSX__: isReact ? "react-jsx" : "preserve",
     __VITE_PLUGIN_IMPORT__: isReact ? 'import react from "@vitejs/plugin-react";' : "",
     __VITE_PLUGINS__: isReact ? "plugins: [react()]," : "",
+    __RSBUILD_PLUGIN_IMPORT__: isReact ? 'import { pluginReact } from "@rsbuild/plugin-react";' : "",
+    __RSBUILD_PLUGINS__: isReact ? "plugins: [pluginReact()]," : "",
     __NATIVE_ENTRY__: `src/main.${entryExt}`,
     __BROWSER_ENTRY__: `src/browser.${entryExt}`,
     __ENTRY_EXT__: entryExt,
   };
 
-  const shared = collectTemplateFiles(TEMPLATE_DIR).map((rel) => ({ srcRel: rel, destRel: rel }));
-  const specific = collectTemplateFiles(path.join(TEMPLATE_DIR, template)).map((rel) => ({ srcRel: `${template}/${rel}`, destRel: rel }));
-  const files = [...shared, ...specific].sort((a, b) => a.destRel.localeCompare(b.destRel));
+  // Layer order (low -> high): shared -> bundler overrides -> template overrides.
+  const layers = [
+    { dir: TEMPLATE_DIR, prefix: "" },
+    ...(isRsbuild
+      ? [
+          { dir: path.join(TEMPLATE_DIR, "rsbuild"), prefix: "rsbuild" },
+          { dir: path.join(TEMPLATE_DIR, "rsbuild", template), prefix: `rsbuild/${template}` },
+        ]
+      : [{ dir: path.join(TEMPLATE_DIR, template), prefix: template }]),
+  ];
+  const filesByDest = new Map();
+  for (const layer of layers) {
+    if (!fs.existsSync(layer.dir)) continue;
+    for (const rel of collectTemplateFiles(layer.dir)) {
+      filesByDest.set(rel, layer.prefix ? `${layer.prefix}/${rel}` : rel);
+    }
+  }
+  if (isRsbuild) {
+    filesByDest.delete("src/vite-env.d.ts");
+    filesByDest.delete("vite.config.ts");
+  }
+  const files = [...filesByDest.entries()].sort((a, b) => a[0].localeCompare(b[0]));
 
   if (!opts.dryRun) fs.mkdirSync(targetDir, { recursive: true });
-  for (const { srcRel, destRel } of files) {
+  for (const [destRel, srcRel] of files) {
     const source = fs.readFileSync(path.join(TEMPLATE_DIR, srcRel), "utf8");
     const content = renderFile(source, vars, destRel);
     const dest = path.join(targetDir, destRel);
@@ -197,27 +254,28 @@ export function createProject(opts) {
     if (res.status !== 0) throw new Error(`npm install exited with ${res.status}`);
   }
   if (!opts.dryRun) {
-    console.log(`\nCreated ${name} (${template}) in ${targetDir}`);
+    console.log(`\nCreated ${name} (${bundler} / ${template}) in ${targetDir}`);
     console.log(`  cd ${toPosix(path.relative(process.cwd(), targetDir) || name)}`);
     if (!opts.install) console.log("  npm install");
-    console.log("  npm run dev          # browser Vite development");
+    console.log(`  npm run dev          # browser ${vars.__BUNDLER__} development`);
     console.log("  npm run native:check # zero-JS native TS generation + strict typecheck");
   }
-  return { targetDir, name, template, files: files.map((f) => f.destRel) };
+  return { targetDir, name, template, bundler, files };
 }
 
 function help() {
   console.log(`Usage: npm create @blitzts/vite@latest [dir] [options]
 
 Options:
-  --template react|vanilla   Starter template (default: react)
-  --name <pkg>               npm package name (default: directory basename)
-  --codemod <path>           Path to vite-native-codemod/cli.mjs
-  --ffi <path>               FFI json for native:build (default: node_modules/@blitzts/dom/ffi.json)
-  --force                    Add files into a non-empty directory
-  --install                  Run npm install after scaffolding
-  --dry-run                  Print the file list without writing
-  -h, --help                 Show this help
+  --bundler vite|rsbuild      Browser dev bundler (default: vite)
+  --template react|vanilla    Starter template (default: react)
+  --name <pkg>                npm package name (default: directory basename)
+  --codemod <path>            Path to vite-native-codemod/cli.mjs
+  --ffi <path>                FFI json for native:build (default: node_modules/@blitzts/dom/ffi.json)
+  --force                     Add files into a non-empty directory
+  --install                   Run npm install after scaffolding
+  --dry-run                   Print the file list without writing
+  -h, --help                  Show this help
 `);
 }
 

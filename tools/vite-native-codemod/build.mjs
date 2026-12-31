@@ -2,8 +2,8 @@
  * Vite-config-driven native TS/TSX builder.
  *
  * Pipeline (zero JS output at every stage):
- *   vite.config.* + .env  ->  config bridge (no vite build, no Rollup)
- *   TS/TSX import graph   ->  TS 7.1 codemod (Vite syntax rewrite, JSX preserved)
+ *   vite.config.* / rsbuild.config.* + .env -> config bridge (no bundler build)
+ *   TS/TSX import graph   ->  TS 7.1 codemod (Vite/Rsbuild rewrite, JSX preserved)
  *   CSS / CSS modules     ->  static APP_CSS TS string constant for init({ css })
  *   scriptc coverage      ->  static blocker check
  *   scriptc build --ffi   ->  native binary
@@ -12,7 +12,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { transformSource, DIAGNOSTIC_CODES } from "./transform.mjs";
-import { loadViteNativeConfig, extractHtmlEntry, findHtmlTemplate, prepareHtmlTemplate } from "./config.mjs";
+import {
+  loadNativeConfig, extractHtmlEntry, findHtmlTemplate, prepareHtmlTemplate, RSBUILD_DEFAULT_HTML,
+} from "./config.mjs";
 
 const JSX_D_TS = `/**
  * Minimal JSX type surface for scriptc's classic JSX lowering.
@@ -109,7 +111,8 @@ function runCommand(cmd, args, cwd, dryRun) {
 
 /**
  * @param {object} opts
- * @param {string} [opts.configFile] Path to vite.config.*
+ * @param {string} [opts.configFile] Path to vite.config.* or rsbuild.config.*
+ * @param {string} [opts.bundler] 'auto' (default), 'vite', or 'rsbuild'.
  * @param {string} [opts.root] Project root.
  * @param {string} [opts.mode] Vite mode (default production).
  * @param {string} [opts.entry] Native TS/TSX entry (overrides Vite build input / index.html).
@@ -132,8 +135,9 @@ function runCommand(cmd, args, cwd, dryRun) {
  * @param {boolean} [opts.skipCoverage] Skip `scriptc coverage`.
  */
 export async function runNativeBuild(opts = {}) {
-  const config = await loadViteNativeConfig({
+  const config = await loadNativeConfig({
     configFile: opts.configFile,
+    bundler: opts.bundler,
     root: opts.root,
     mode: opts.mode,
     extraDefines: opts.defines,
@@ -156,10 +160,16 @@ export async function runNativeBuild(opts = {}) {
 
   let htmlForInit = "";
   const htmlWarnings = [];
-  if (templateFile && !explicitHtmlString) {
-    const prepared = prepareHtmlTemplate(fs.readFileSync(templateFile, "utf8"), config.defines);
-    htmlForInit = prepared.html;
-    for (const w of prepared.warnings) htmlWarnings.push(`${path.basename(templateFile)}: ${w}`);
+  if (!explicitHtmlString) {
+    const htmlSource = templateFile
+      ? fs.readFileSync(templateFile, "utf8")
+      : config.bundler === "rsbuild" ? RSBUILD_DEFAULT_HTML : "";
+    if (htmlSource) {
+      const prepared = prepareHtmlTemplate(htmlSource, config.defines, config);
+      htmlForInit = prepared.html;
+      const label = templateFile ? path.basename(templateFile) : "rsbuild built-in template";
+      for (const w of prepared.warnings) htmlWarnings.push(`${label}: ${w}`);
+    }
   }
 
   function outputFor(file, fromFile) {
@@ -252,10 +262,10 @@ export async function runNativeBuild(opts = {}) {
   }
   const errors = diagnostics.filter((d) => d.severity === "error");
   console.log(
-    `Vite config: ${config.configFile || "(defaults)"} [mode=${config.mode}, defines=${Object.keys(config.defines).length}, aliases=${config.aliases.length}]`,
+    `${config.bundler} config: ${config.configFile || "(defaults)"} [mode=${config.mode}, defines=${Object.keys(config.defines).length}, aliases=${config.aliases.length}]`,
   );
   console.log(
-    `Native TS sources: ${outputs.length} file(s), CSS chunks: ${cssChunks.size}, HTML template: ${templateFile || "(none)"}, errors: ${errors.length}`,
+    `Native TS sources: ${outputs.length} file(s), CSS chunks: ${cssChunks.size}, HTML template: ${templateFile || (config.bundler === "rsbuild" ? "(rsbuild built-in)" : "(none)")}, errors: ${errors.length}`,
   );
   console.log(`Output: ${outDir} (zero JS emitted)`);
   if (errors.length > 0) {

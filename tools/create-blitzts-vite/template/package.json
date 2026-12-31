@@ -3,13 +3,13 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Vite-syntax app with zero-JS native TS build for scriptc + Blitz",
+  "description": "__BUNDLER__-syntax app with zero-JS native TS build for scriptc + Blitz",
   "scripts": {
-    "dev": "vite",
-    "preview": "vite preview",
+    "dev": "__DEV_CMD__",
+    "preview": "__PREVIEW_CMD__",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "native:check": "__CODEMOD_CLI__ --build --config vite.config.ts --out-dir .native --dry-run __JSX_RUNTIME_FLAG__ && tsc --noEmit -p tsconfig.native.json",
-    "native:build": "__CODEMOD_CLI__ --build --config vite.config.ts --out-dir .native --ffi __FFI_PATH__ --binary-out dist/app __JSX_RUNTIME_FLAG__"
+    "native:check": "__CODEMOD_CLI__ --build --config __CONFIG_FILE__ --out-dir .native --dry-run __JSX_RUNTIME_FLAG__ && tsc --noEmit -p tsconfig.native.json",
+    "native:build": "__CODEMOD_CLI__ --build --config __CONFIG_FILE__ --out-dir .native --ffi __FFI_PATH__ --binary-out dist/app __JSX_RUNTIME_FLAG__"
   },
   "devDependencies": {
     "@blitzts/dom": "^0.1.1",

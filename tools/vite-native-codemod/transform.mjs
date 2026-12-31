@@ -1,9 +1,9 @@
 /**
- * TypeScript 7.1 AST codemod: Vite TS/TSX sources -> native TS/TSX for scriptc.
+ * TypeScript 7.1 AST codemod: Vite / Rsbuild TS/TSX sources -> native TS/TSX for scriptc.
  *
  * JSX is intentionally preserved verbatim: scriptc >= 0.6 natively lowers JSX
  * using the nearest tsconfig.json `jsx` / `jsxFactory` / `jsxFragmentFactory`
- * (or `jsxImportSource`) settings. This codemod only rewrites Vite-specific
+ * (or `jsxImportSource`) settings. This codemod only rewrites bundler-specific
  * syntax that scriptc cannot consume, while preserving every TypeScript type
  * annotation, `import type`, `interface`, and `as` expression.
  * No JS emit, no Babel, no esbuild, no TS 5.x Strada API.
@@ -42,6 +42,28 @@ function isImportMeta(node) {
 
 function isImportMetaProp(node, name) {
   return is.isPropertyAccessExpression(node) && isImportMeta(node.expression) && node.name?.text === name;
+}
+
+function isProcessEnv(node) {
+  return (
+    is.isPropertyAccessExpression(node) &&
+    is.isIdentifier(node.expression) &&
+    node.expression.text === "process" &&
+    node.name?.text === "env"
+  );
+}
+
+/** HMR guard/API expressions from Vite (`import.meta.hot`) or Rspack/Rsbuild (`import.meta.webpackHot`, `module.hot`). */
+function isHmrExpression(node) {
+  if (isImportMetaProp(node, "hot") || isImportMetaProp(node, "webpackHot")) return true;
+  if (
+    is.isPropertyAccessExpression(node) &&
+    is.isIdentifier(node.expression) &&
+    node.expression.text === "module" &&
+    node.name?.text === "hot"
+  ) return true;
+  if (is.isPropertyAccessExpression(node) && isHmrExpression(node.expression)) return true;
+  return false;
 }
 
 function literalFromValue(value) {
@@ -133,13 +155,13 @@ export function transformSource(opts) {
 
   function visit(node) {
     if (node === undefined) return undefined;
-    // import.meta.env.KEY -> static literal
+    // import.meta.env.KEY / process.env.KEY -> static literal (Vite & Rsbuild public vars)
     if (is.isPropertyAccessExpression(node)) {
       const expr = node.expression;
-      if (isImportMetaProp(expr, "env") && is.isIdentifier(node.name)) {
+      if ((isImportMetaProp(expr, "env") || isProcessEnv(expr)) && is.isIdentifier(node.name)) {
         const key = node.name.text;
         if (Object.prototype.hasOwnProperty.call(defines, key)) return literalFromValue(defines[key]);
-        addDiagnostic(node, DIAGNOSTIC_CODES.UNDEFINED_ENV, `import.meta.env.${key} has no --define value`);
+        addDiagnostic(node, DIAGNOSTIC_CODES.UNDEFINED_ENV, `${isProcessEnv(expr) ? "process.env" : "import.meta.env"}.${key} has no --define value`);
         return f.createToken(SyntaxKind.NullKeyword);
       }
     }
@@ -151,8 +173,8 @@ export function transformSource(opts) {
     // import.meta.glob / import.meta.hot.* / other metadata keys
     if (is.isPropertyAccessExpression(node) && isImportMeta(node.expression)) {
       const key = node.name?.text ?? "";
-      if (key === "hot") {
-        addDiagnostic(node, DIAGNOSTIC_CODES.BLOCKER, "import.meta.hot is a Vite dev-only API", "warning");
+      if (key === "hot" || key === "webpackHot") {
+        addDiagnostic(node, DIAGNOSTIC_CODES.BLOCKER, `import.meta.${key} is a dev-only API`, "warning");
         return f.createToken(SyntaxKind.NullKeyword);
       }
       if (key === "glob") {
@@ -284,16 +306,13 @@ export function transformSource(opts) {
         );
       }
     }
-    if (is.isIfStatement(node)) {
-      const cond = node.expression;
-      if (isImportMetaProp(cond, "hot") || (is.isPropertyAccessExpression(cond) && isImportMetaProp(cond.expression, "hot"))) {
-        addDiagnostic(node, DIAGNOSTIC_CODES.BLOCKER, "HMR guard removed for native build", "warning");
-        return undefined;
-      }
+    if (is.isIfStatement(node) && isHmrExpression(node.expression)) {
+      addDiagnostic(node, DIAGNOSTIC_CODES.BLOCKER, "HMR guard removed for native build", "warning");
+      return undefined;
     }
     if (is.isExpressionStatement(node) && is.isCallExpression(node.expression)) {
       const callee = node.expression.expression;
-      if (is.isPropertyAccessExpression(callee) && isImportMetaProp(callee.expression, "hot")) {
+      if (is.isPropertyAccessExpression(callee) && isHmrExpression(callee.expression)) {
         addDiagnostic(node, DIAGNOSTIC_CODES.BLOCKER, "HMR registration removed for native build", "warning");
         return undefined;
       }

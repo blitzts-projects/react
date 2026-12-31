@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Vite -> native TS builder / codemod (TypeScript 7.1 API).
+ * Vite / Rsbuild -> native TS builder / codemod (TypeScript 7.1 API).
  *
- * Vite-config-driven native build (zero JS emitted):
+ * Config-driven native build (zero JS emitted; --bundler auto|vite|rsbuild):
  *   node tools/vite-native-codemod/cli.mjs --build \
  *     --config vite.config.ts --out-dir .native \
  *     --ffi ../core/blitz-capi/examples/scriptc-app/ffi.json --dry-run
@@ -111,6 +111,7 @@ function outputPath(file, input, args) {
 function parseBuildArgs(argv) {
   const args = {
     configFile: "",
+    bundler: "auto",
     root: "",
     mode: "production",
     entry: "",
@@ -149,6 +150,7 @@ function parseBuildArgs(argv) {
     if (i + 1 >= argv.length) throw new Error(`Missing value for --${key}`);
     const value = argv[++i];
     if (key === "config") args.configFile = value;
+    else if (key === "bundler") args.bundler = value;
     else if (key === "root") args.root = value;
     else if (key === "mode") args.mode = value;
     else if (key === "entry") args.entry = value;

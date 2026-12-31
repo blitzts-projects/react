@@ -106,29 +106,46 @@ grep -rnE "(: any\b|<any>|as any\b|Array<any>|any\[\])" generated/ src/ runtime/
 grep -rn "__DEV__" generated/ src/ runtime/ examples/ | wc -l
 ```
 
-## Vite 语法初始项目脚手架
+## Vite / Rsbuild 语法初始项目脚手架
 
-`tools/create-blitzts-vite`（`@blitzts/create-vite`）按 `npm create vite` 的用法创建初始项目，源码为标准 Vite 语法，且已预配置好浏览器开发与 native 构建两套 tsconfig、Vite 配置、CSS/CSS Modules、HTML 模板、`.env`、`native-stubs.d.ts`、CI：
+`tools/create-blitzts-vite`（`@blitzts/create-vite`）按 `npm create vite` 的用法创建初始项目，源码为标准 Vite 或 Rsbuild 语法，且已预配置好浏览器开发与 native 构建两套 tsconfig、构建配置、CSS/CSS Modules、HTML 模板、`.env`、`native-stubs.d.ts`、CI：
 
 ```bash
 # 仓库内直接创建（--codemod 指向本地工具链）
 node tools/create-blitzts-vite/cli.mjs my-app \
   --codemod tools/vite-native-codemod/cli.mjs
+# Rsbuild 项目
+node tools/create-blitzts-vite/cli.mjs my-rsbuild-app \
+  --bundler rsbuild --codemod tools/vite-native-codemod/cli.mjs
 # 或等价入口
 node tools/vite-native-codemod/cli.mjs --create my-app \
+  --bundler vite|rsbuild --template react|vanilla \
   --codemod tools/vite-native-codemod/cli.mjs
 
 # 发布后与 Vite 同款命令
-npm create @blitzts/vite@latest my-app -- --template react|vanilla
+npm create @blitzts/vite@latest my-app -- --bundler rsbuild --template react
 ```
 
 生成项目自带脚本：
 
 | 脚本 | 行为 |
 |---|---|
-| `npm run dev` | 标准 Vite 浏览器开发（`index.html` → `src/browser.tsx` 渲染 `App`） |
-| `npm run typecheck` | 浏览器侧严格 TS（`tsconfig.json`，`jsx: react-jsx` + `vite/client`） |
-| `npm run native:check` | 复用 `vite.config.ts` 生成 `.native/*.ts(x)` + `APP_CSS` / `APP_HTML`，严格 TS 校验，**零 JS 产物** |
+| `npm run dev` | 标准 Vite / Rsbuild 浏览器开发（`index.html` → `src/browser.tsx` 渲染 `App`） |
+| `npm run typecheck` | 浏览器侧严格 TS（`tsconfig.json`，`jsx: react-jsx` + `vite/client` / `@rsbuild/core/types`） |
+| `npm run native:check` | 复用 `vite.config.ts` / `rsbuild.config.ts` 生成 `.native/*.ts(x)` + `APP_CSS` / `APP_HTML`，严格 TS 校验，**零 JS 产物** |
 | `npm run native:build` | 在 `native:check` 基础上调用 `scriptc coverage` + `scriptc build --ffi` |
 
-native 入口为 `vite.config.ts` 的 `build.rollupOptions.input`（`src/main.tsx`），浏览器入口由 `index.html` 的 `<script type="module" src="/src/browser.tsx">` 指定；两者不互相污染，native 构建全程不调用 `vite build` / Rollup。
+native 入口为 `build.rollupOptions.input`（Vite）或 `source.entry`（Rsbuild）指定的 `src/main.tsx`，浏览器入口由 `index.html` 的 `<script type="module" src="/src/browser.tsx">` 指定；两者不互相污染，native 构建全程不调用 `vite build` / `rsbuild build` / Rollup。
+
+### Rsbuild 适配要点
+
+native 构建器通过 `@rsbuild/core` 的 `loadConfig` / `loadEnv` 读取 `rsbuild.config.*`（`--bundler auto` 自动识别），**不执行任何打包**；映射关系：
+
+| Rsbuild 配置 | native 构建消费方式 |
+|---|---|
+| `source.entry` | native TS/TSX 依赖图入口 |
+| `loadEnv().publicVars`、`source.define` | `import.meta.env.PUBLIC_*` / `process.env.PUBLIC_*` → 静态 TS 字面量 |
+| `resolve.alias` / `source.alias` | 重写相对导入与 `@/*` |
+| `html.template` / `html.title` / `html.templateParameters` | EJS `<%= mountId %>` 等替换、剥离 `<script>` → `APP_HTML` |
+| `output.cssModules`、`*.module.css`、`.css?raw` | 静态类名映射 + `APP_CSS` |
+| `import.meta.webpackHot` / `module.hot` | HMR 守卫移除 |

@@ -60,15 +60,16 @@ jobs:
             examples/vite-native/.native/app.css.ts \
             examples/vite-native/.native/index.html.ts \
             tools/vite-native-codemod/fixtures/native-stubs.d.ts
-      - name: Verify create-blitzts-vite starter templates (react + vanilla, zero JS)
+      - name: Verify create-blitzts-vite starter templates (vite + rsbuild, zero JS)
         run: |
-          node tools/create-blitzts-vite/cli.mjs /tmp/blitzts-starter-react \
-            --codemod tools/vite-native-codemod/cli.mjs
-          (cd /tmp/blitzts-starter-react && npm install --allow-remote=all --no-audit --no-fund \
-            && npm run typecheck && npm run native:check)
-          test -z "$(find /tmp/blitzts-starter-react/.native \( -name '*.js' -o -name '*.mjs' \))"
-          node tools/vite-native-codemod/cli.mjs --create /tmp/blitzts-starter-vanilla \
-            --template vanilla --codemod tools/vite-native-codemod/cli.mjs
-          (cd /tmp/blitzts-starter-vanilla && npm install --allow-remote=all --no-audit --no-fund \
-            && npm run typecheck && npm run native:check)
-          test -z "$(find /tmp/blitzts-starter-vanilla/.native \( -name '*.js' -o -name '*.mjs' \))"
+          for bundler in vite rsbuild; do
+            for template in react vanilla; do
+              dir="/tmp/blitzts-starter-${bundler}-${template}"
+              node tools/vite-native-codemod/cli.mjs --create "$dir" \
+                --bundler "$bundler" --template "$template" \
+                --codemod tools/vite-native-codemod/cli.mjs
+              (cd "$dir" && npm install --allow-remote=all --no-audit --no-fund \
+                && npm run typecheck && npm run native:check)
+              test -z "$(find "$dir/.native" \( -name '*.js' -o -name '*.mjs' \))"
+            done
+          done
