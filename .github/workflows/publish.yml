@@ -1,0 +1,60 @@
+name: Publish native TS packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: 'npm scope (e.g. @blitzts); empty uses official package names'
+        required: false
+        type: string
+      registry:
+        description: 'npm registry URL; empty uses https://registry.npmjs.org/'
+        required: false
+        type: string
+      tag:
+        description: 'npm dist-tag'
+        required: false
+        default: 'latest'
+        type: string
+      packages:
+        description: 'comma-separated package names; empty publishes all'
+        required: false
+        type: string
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install converter dependencies
+        run: npm install --no-audit --no-fund
+      - name: Configure npm auth
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          REGISTRY: ${{ inputs.registry }}
+        run: |
+          if [ -z "$NPM_TOKEN" ]; then
+            echo "::error::Set the NPM_TOKEN repository secret before publishing"
+            exit 1
+          fi
+          TARGET="${REGISTRY:-https://registry.npmjs.org/}"
+          HOST="${TARGET#*://}"
+          HOST="${HOST%/}"
+          echo "//${HOST}:_authToken=${NPM_TOKEN}" > ~/.npmrc
+      - name: Publish native TS packages by directory
+        env:
+          SCOPE: ${{ inputs.scope }}
+          REGISTRY: ${{ inputs.registry }}
+          TAG: ${{ inputs.tag }}
+          PACKAGES: ${{ inputs.packages }}
+        run: |
+          ARGS="--publish --yes --tag ${TAG:-latest}"
+          if [ -n "$SCOPE" ]; then ARGS="$ARGS --scope $SCOPE"; fi
+          if [ -n "$REGISTRY" ]; then ARGS="$ARGS --registry $REGISTRY"; fi
+          if [ -n "$PACKAGES" ]; then ARGS="$ARGS --packages $PACKAGES"; fi
+          node tools/publish/cli.mjs $ARGS
