@@ -4,10 +4,11 @@
  * `scriptc coverage` / `scriptc build`.
  *
  * `@blitzts/dom/ffi.json` ships all 158 C ABI bindings with `libraries: []`
- * because the native library is platform-specific. On Linux x64 npm installs
- * `@blitzts/blitz-capi-linux-x64` as an optional dependency; this module binds
- * its absolute `.so` path into a generated `<outDir>/ffi.json` so users never
- * have to edit JSON or build the Rust workspace by hand.
+ * because the native library is platform-specific. npm installs the matching
+ * `@blitzts/blitz-capi-<platform>` optional dependency (linux-x64,
+ * darwin-arm64, darwin-x64, win32-x64); this module binds its absolute library
+ * path into a generated `<outDir>/ffi.json` so users never have to edit JSON
+ * or build the Rust workspace by hand.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -17,6 +18,21 @@ const PLATFORM_LIBRARIES = {
     defaultPackage: "@blitzts/blitz-capi-linux-x64",
     file: "libblitz_capi.so",
     systemLibraries: ["pthread", "dl", "m", "fontconfig"],
+  },
+  "darwin-arm64": {
+    defaultPackage: "@blitzts/blitz-capi-darwin-arm64",
+    file: "libblitz_capi.dylib",
+    systemLibraries: ["pthread", "dl", "m"],
+  },
+  "darwin-x64": {
+    defaultPackage: "@blitzts/blitz-capi-darwin-x64",
+    file: "libblitz_capi.dylib",
+    systemLibraries: ["pthread", "dl", "m"],
+  },
+  "win32-x64": {
+    defaultPackage: "@blitzts/blitz-capi-win32-x64",
+    file: "blitz_capi.dll",
+    systemLibraries: [],
   },
 };
 
