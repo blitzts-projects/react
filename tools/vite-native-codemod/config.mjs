@@ -334,10 +334,12 @@ export async function loadNativeConfig(opts = {}) {
 }
 
 /** Extract <script type="module" src="..."> entry from an index.html. */
-export function extractHtmlEntry(htmlPath) {
+export function extractHtmlEntry(htmlPath, root = path.dirname(htmlPath)) {
   const html = fs.readFileSync(htmlPath, "utf8");
   const match = html.match(/<script\b[^>]*\bsrc\s*=\s*["']([^"']+\.(?:ts|tsx))["']/i);
-  return match ? path.resolve(path.dirname(htmlPath), match[1]) : undefined;
+  // Vite/Rsbuild HTML entries are root-relative ("/src/browser.tsx"); strip the
+  // leading slash so path.resolve does not treat them as filesystem-absolute.
+  return match ? path.resolve(root, match[1].replace(/^\/+/, "")) : undefined;
 }
 
 /** Rsbuild's built-in HTML template when html.template is not configured. */

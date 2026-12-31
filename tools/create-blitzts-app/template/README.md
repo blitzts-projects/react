@@ -12,8 +12,8 @@
 | `native-stubs.d.ts` | `@blitzts/dom` / `@blitzts/react` 的最小类型声明，供 `native:check` 使用 |
 | `index.html` | __BUNDLER__ HTML 模板（__HTML_DESC__） |
 | `.env` | `__ENV_PREFIX__*` 环境变量，构建时静态内联到 TS |
-| `src/main.__ENTRY_EXT__` | native 入口：JSX/TSX（保留 JSX 交 scriptc 降级）、CSS、CSS Modules、`?raw`、`@` alias、`import.meta.env` |
-| `src/browser.__ENTRY_EXT__` | 浏览器入口：只供 __BUNDLER__ dev 渲染，不进入 native 依赖图 |
+| `src/main.__ENTRY_EXT__` | 业务组件/模型定义：JSX/TSX（保留 JSX 交 scriptc 降级）、CSS、CSS Modules、`?raw`、`@` alias、`import.meta.env` |
+| `src/browser.__ENTRY_EXT__` | `index.html` 引用的挂载入口；浏览器与 native 共用，codemod 自动适配 `@blitzts/dom` 宿主并同步完成首次渲染 |
 | `.github/workflows/ci.yml` | 浏览器 typecheck + native 严格校验 + 零 JS 断言 |
 
 native 构建复用 `__CONFIG_FILE__` 与 `.env`，但**不调用 __BUNDLER__ 的打包命令**，不产出任何 `.js` 文件。

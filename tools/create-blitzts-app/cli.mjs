@@ -217,15 +217,16 @@ export function createProject(opts) {
     __ENTRY_EXT__: entryExt,
   };
 
-  // Layer order (low -> high): shared -> bundler overrides -> template overrides.
+  // Layer order (low -> high): shared -> template entry -> bundler overrides -> bundler/template overrides.
   const layers = [
     { dir: TEMPLATE_DIR, prefix: "" },
+    { dir: path.join(TEMPLATE_DIR, template), prefix: template },
     ...(isRsbuild
       ? [
           { dir: path.join(TEMPLATE_DIR, "rsbuild"), prefix: "rsbuild" },
           { dir: path.join(TEMPLATE_DIR, "rsbuild", template), prefix: `rsbuild/${template}` },
         ]
-      : [{ dir: path.join(TEMPLATE_DIR, template), prefix: template }]),
+      : []),
   ];
   const filesByDest = new Map();
   for (const layer of layers) {

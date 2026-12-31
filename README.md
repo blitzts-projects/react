@@ -132,7 +132,7 @@ npm create @blitzts/app@latest my-app -- --bundler rsbuild --template react
 | `npm run native:check` | 复用 `vite.config.ts` / `rsbuild.config.ts` 生成 `.native/*.ts(x)` + `APP_CSS` / `APP_HTML`，严格 TS 校验，**零 JS 产物** |
 | `npm run native:build` | 在 `native:check` 基础上调用 `scriptc coverage` + `scriptc build --ffi` |
 
-native 入口为 `build.rollupOptions.input`（Vite）或 `source.entry`（Rsbuild）指定的 `src/main.tsx`，浏览器入口由 `index.html` 的 `<script type="module" src="/src/browser.tsx">` 指定；两者不互相污染，native 构建全程不调用 `vite build` / `rsbuild build` / Rollup。
+native 构建直接解析 `index.html` 的 `<script type="module" src="/src/browser.tsx">`，复用浏览器挂载入口作为 native 入口；codemod 自动将裸 `document` 绑定到 `@blitzts/dom`、将 `createRoot(...).render(...)` 包进 `flushSync`，保证首次渲染在同步 C ABI 启动阶段完成。`build.rollupOptions.input`（Vite）/ `source.entry`（Rsbuild）指定的 `src/main.tsx` 作为业务组件/模型定义被依赖图纳入；浏览器源码零改动，native 构建全程不调用 `vite build` / `rsbuild build` / Rollup。
 
 ### Rsbuild 适配要点
 
