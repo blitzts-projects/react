@@ -223,6 +223,151 @@ function verify(dir, pkgJson) {
   return { errors, count: files.length };
 }
 
+/** Collapse the 5-alias FiberRoot intersection into one static record literal. */
+function flattenFiberRoot(code) {
+  const names = [
+    "BaseFiberRootProperties",
+    "SuspenseCallbackOnlyFiberRootProperties",
+    "UpdaterTrackingOnlyFiberRootProperties",
+    "TransitionTracingOnlyFiberRootProperties",
+    "ProfilerCommitHooksOnlyFiberRootProperties",
+  ];
+  const bodies = [];
+  for (const name of names) {
+    const marker = `type ${name} = {`;
+    const start = code.indexOf(marker);
+    if (start < 0) throw new Error(`FiberRoot member ${name} missing in vendor/react-ts`);
+    const bodyStart = start + marker.length;
+    let depth = 1;
+    let i = bodyStart;
+    while (i < code.length && depth > 0) {
+      if (code[i] === "{") depth++;
+      else if (code[i] === "}") depth--;
+      i++;
+    }
+    bodies.push(code.slice(bodyStart, i - 1).trim());
+    code = code.slice(0, start) + code.slice(i + 1);
+  }
+  const flat = `export type FiberRoot = {\n${bodies.join("\n")}\n};`;
+  const replaced = code.replace(/export type FiberRoot = [^;]+;/, flat);
+  if (replaced === code && !code.includes(flat)) throw new Error("FiberRoot intersection line missing");
+  return replaced;
+}
+
+/**
+ * Close the recursive type graphs so scriptc lays out Fiber and FiberRoot
+ * statically instead of emitting checked-dynamic slots:
+ *   - Fiber.updateQueue widened to unknown (breaks Set<Wakeable>/Set<Fiber>)
+ *   - OffscreenInstance._pendingMarkers Set<unknown> (breaks the
+ *     TracingMarkerInstance <-> PendingBoundaries <-> OffscreenInstance Set cycle)
+ *   - FiberRoot flattened from its 5-way intersection, pingCache restricted to
+ *     Map (no WeakMap lowering), next widened to unknown (recursive back-edge)
+ *   - FiberRootNode initializes every field statically, including current via
+ *     an eagerly created host-root Fiber
+ */
+function rewriteForStaticLayout(code, rel) {
+  if (rel === "react-reconciler/src/ReactInternalTypes.ts") {
+    const before = "  updateQueue: UpdateQueue<unknown> | OffscreenQueue | RetryQueue | null;";
+    if (!code.includes(before)) throw new Error("Fiber.updateQueue shape changed in vendor/react-ts");
+    code = code.replace(before, "  updateQueue: unknown;");
+    code = flattenFiberRoot(code);
+    const pingBefore = "pingCache: WeakMap<Wakeable, Set<unknown>> | Map<Wakeable, Set<unknown>> | null;";
+    if (!code.includes(pingBefore)) throw new Error("FiberRoot.pingCache shape changed");
+    code = code.replace(pingBefore, "pingCache: Map<Wakeable, Set<unknown>> | null;");
+    const nextBefore = "  next: FiberRoot | null;";
+    if (!code.includes(nextBefore)) throw new Error("FiberRoot.next shape changed");
+    code = code.replace(nextBefore, "  next: unknown;");
+  }
+  if (rel === "react-reconciler/src/ReactFiberOffscreenComponent.ts") {
+    code = code.replace("  _pendingMarkers: Set<TracingMarkerInstance> | null;", "  _pendingMarkers: Set<unknown> | null;");
+    code = code.replace("  _retryCache: WeakSet<Wakeable> | Set<Wakeable> | null;", "  _retryCache: Set<Wakeable> | null;");
+  }
+  if (rel === "react-reconciler/src/ReactFiberCommitWork.ts") {
+    code = code.replaceAll("pendingMarkers.forEach(markerInstance => {",
+      "pendingMarkers.forEach(rawMarker => {\n          const markerInstance = rawMarker as TracingMarkerInstance;");
+    code = code.replace("let retryCache: null | Set<Wakeable> | WeakSet<Wakeable> = instance._retryCache;",
+      "let retryCache: null | Set<Wakeable> = instance._retryCache;");
+    code = code.replace("retryCache = instance._retryCache = new PossiblyWeakSet();",
+      "retryCache = instance._retryCache = new PossiblyWeakSet() as Set<Wakeable>;");
+  }
+  if (rel === "react-reconciler/src/ReactFiberRoot.ts") {
+    const start = code.indexOf("function FiberRootNode(");
+    const end = code.indexOf("export function createFiberRoot", start);
+    if (start < 0 || end < 0) throw new Error("FiberRootNode constructor missing");
+    const ctor = `function FiberRootNode(this: FiberRoot, containerInfo: Container, hydrate: unknown, identifierPrefix: string,
+  onUncaughtError: FiberRoot["onUncaughtError"], onCaughtError: FiberRoot["onCaughtError"],
+  onRecoverableError: FiberRoot["onRecoverableError"], onDefaultTransitionIndicator: FiberRoot["onDefaultTransitionIndicator"],
+  formState: ReactFormState<unknown, unknown> | null, initialFiber: Fiber) {
+  this.tag = ConcurrentRoot;
+  this.containerInfo = containerInfo;
+  this.pendingChildren = null;
+  this.pingCache = null;
+  this.timeoutHandle = noTimeout;
+  this.cancelPendingCommit = null;
+  this.suspendedCommitLanes = NoLanes;
+  this.context = null;
+  this.pendingContext = null;
+  this.next = null;
+  this.callbackNode = null;
+  this.callbackPriority = NoLane;
+  this.expirationTimes = createLaneMap(NoTimestamp);
+  this.pendingLanes = NoLanes;
+  this.suspendedLanes = NoLanes;
+  this.pingedLanes = NoLanes;
+  this.warmLanes = NoLanes;
+  this.expiredLanes = NoLanes;
+  this.indicatorLanes = NoLanes;
+  this.errorRecoveryDisabledLanes = NoLanes;
+  this.shellSuspendCounter = 0;
+  this.entangledLanes = NoLanes;
+  this.entanglements = createLaneMap(NoLanes);
+  this.hiddenUpdates = createLaneMap(null);
+  this.identifierPrefix = identifierPrefix;
+  this.onUncaughtError = onUncaughtError;
+  this.onCaughtError = onCaughtError;
+  this.onRecoverableError = onRecoverableError;
+  this.onDefaultTransitionIndicator = onDefaultTransitionIndicator;
+  this.pendingIndicator = null;
+  this.hydrationCallbacks = null;
+  this.formState = formState;
+  this.transitionTypes = null;
+  this.pendingRevealThrottleCutoff = -1;
+  this.suspenseThrottle = DEFAULT_SUSPENSE_THROTTLE_MS;
+  this.pendingGestures = null;
+  this.gestureClone = null;
+  this.incompleteTransitions = new Map();
+  this.current = initialFiber;
+  this.transitionCallbacks = null;
+  this.transitionLanes = createLaneMap(null);
+  this.effectDuration = -0;
+  this.passiveEffectDuration = -0;
+  this.memoizedUpdaters = new Set();
+  const pendingUpdatersLaneMap: Array<Set<Fiber>> = [];
+  this.pendingUpdatersLaneMap = pendingUpdatersLaneMap;
+  for (let i = 0; i < TotalLanes; i++) {
+    pendingUpdatersLaneMap.push(new Set());
+  }
+}
+`;
+    code = code.slice(0, start) + ctor + code.slice(end);
+    const createBefore = `  const root: FiberRoot = new (FiberRootNode as unknown as new (...args: Array<unknown>) => FiberRoot)(containerInfo, hydrate, identifierPrefix, onUncaughtError, onCaughtError, onRecoverableError, onDefaultTransitionIndicator, formState) as FiberRoot;`;
+    if (!code.includes(createBefore)) throw new Error("createFiberRoot construction shape changed");
+    code = code.replace(createBefore,
+      `  const uninitializedFiber = createHostRootFiber(isStrictMode);\n` +
+      `  const root: FiberRoot = new (FiberRootNode as unknown as new (...args: Array<unknown>) => FiberRoot)(containerInfo, hydrate, identifierPrefix, onUncaughtError, onCaughtError, onRecoverableError, onDefaultTransitionIndicator, formState, uninitializedFiber) as FiberRoot;`);
+    const assignBefore = "  const uninitializedFiber = createHostRootFiber(isStrictMode);\n  root.current = uninitializedFiber;\n  uninitializedFiber.stateNode = root;";
+    if (!code.includes(assignBefore)) throw new Error("createFiberRoot assignment shape changed");
+    code = code.replace(assignBefore, "  uninitializedFiber.stateNode = root;");
+  }
+  if (rel === "react-reconciler/src/ReactFiberWorkLoop.ts") {
+    code = code.replace("as new () => Map<unknown, Set<unknown>>", "as new () => Map<Wakeable, Set<unknown>>");
+  }
+  if (rel === "react-reconciler/src/ReactFiberRootScheduler.ts" || rel === "react-reconciler/src/ReactFiberTransition.ts") {
+    code = code.replace(/(=\s*(?:root|firstScheduledRoot|lastScheduledRoot|scheduledRoot|nextRoot)\.next)(;|\b)/g, "$1 as FiberRoot | null$2");
+  }
+  return code;
+}
+
 function main() {
   const args = parseArgs(process.argv);
   const scope = args.scope ? (args.scope.startsWith("@") ? args.scope : `@${args.scope}`) : "";
@@ -248,17 +393,7 @@ function main() {
       code = code.replace("export function createElement(type: unknown, config: Record<string, unknown>, ...childrenArgs: Array<unknown>)",
         "export function createElement(type: unknown, config: Record<string, unknown> | null = null, ...childrenArgs: Array<unknown>)");
     }
-    if (rel === "react-reconciler/src/ReactInternalTypes.ts") {
-      // Fiber's recursive shape is static only when its reachable type graph
-      // avoids generic Set<T> containers (scriptc's recursive back-edges close
-      // through records/arrays/unions/Maps, not Set). OffscreenQueue/RetryQueue
-      // reach Set<Wakeable> and Set<Fiber>; every consumer already narrows
-      // fiber.updateQueue with an explicit cast, so widening this one field to
-      // unknown keeps the runtime layout identical while closing the recursion.
-      const before = "  updateQueue: UpdateQueue<unknown> | OffscreenQueue | RetryQueue | null;";
-      if (!code.includes(before)) throw new Error("Fiber.updateQueue shape changed in vendor/react-ts");
-      code = code.replace(before, "  updateQueue: unknown;");
-    }
+    code = rewriteForStaticLayout(code, rel);
     const dest = path.join(OUT, rel);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, rewriteImports(code.replaceAll("__DEV__", "DEV_FLAG"), rel, fileSet));

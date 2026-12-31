@@ -47,7 +47,7 @@ export function hydrateRoot(container: BlitzNode, children: unknown): Root {
 }
 
 export function flushSync<T>(fn: () => T): T {
-  return reconciler.flushSync(fn) as T;
+  return reconciler.flushSync(fn as () => unknown) as T;
 }
 
 export { createPortal };
