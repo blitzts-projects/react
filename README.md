@@ -43,8 +43,8 @@ node tools/publish/cli.mjs
 # 2. 预览每个包的 tarball 文件清单
 node tools/publish/cli.mjs --pack
 
-# 3. 按目录发布到 npm（按依赖拓扑序）
-node tools/publish/cli.mjs --scope @blitzts --publish --yes
+# 3. 按目录发布到 npm（按依赖拓扑序，@blitzts scope 为公共包）
+node tools/publish/cli.mjs --scope @blitzts --access public --publish --yes
 # 内网 registry 想保留官方包名时：
 node tools/publish/cli.mjs --registry https://your-registry/ --publish --yes
 ```

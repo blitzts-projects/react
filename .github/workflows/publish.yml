@@ -4,12 +4,18 @@ on:
   workflow_dispatch:
     inputs:
       scope:
-        description: 'npm scope (e.g. @blitzts); empty uses official package names'
+        description: 'npm scope'
         required: false
+        default: '@blitzts'
         type: string
       registry:
         description: 'npm registry URL; empty uses https://registry.npmjs.org/'
         required: false
+        type: string
+      access:
+        description: 'npm access level'
+        required: false
+        default: 'public'
         type: string
       tag:
         description: 'npm dist-tag'
@@ -50,10 +56,11 @@ jobs:
         env:
           SCOPE: ${{ inputs.scope }}
           REGISTRY: ${{ inputs.registry }}
+          ACCESS: ${{ inputs.access }}
           TAG: ${{ inputs.tag }}
           PACKAGES: ${{ inputs.packages }}
         run: |
-          ARGS="--publish --yes --tag ${TAG:-latest}"
+          ARGS="--publish --yes --tag ${TAG:-latest} --access ${ACCESS:-public}"
           if [ -n "$SCOPE" ]; then ARGS="$ARGS --scope $SCOPE"; fi
           if [ -n "$REGISTRY" ]; then ARGS="$ARGS --registry $REGISTRY"; fi
           if [ -n "$PACKAGES" ]; then ARGS="$ARGS --packages $PACKAGES"; fi
