@@ -185,7 +185,7 @@ scriptc 适配层（未改上游裁剪源码，全部由 `tools/publish/react-ro
 
 ### scriptc 0.6.1 原生端到端实测
 
-使用同 rev Blitz `c3884a0` 编译的 `libblitz_capi.a`（158 个 C ABI 绑定）与 scriptc 0.6.1，对 `examples/react-router.tsx` 执行 `coverage` / `build` 并运行原生二进制：
+使用同 rev Blitz `c3884a0` 编译的 `libblitz_capi.a`（162 个 C ABI 绑定）与 scriptc 0.6.1，对 `examples/react-router.tsx` 执行 `coverage` / `build` 并运行原生二进制：
 
 - coverage：**15681 条语句中 15677 条静态编译（99%）**，0 blockers，27 个 checked-dynamic slots。
 - 原生输出：
