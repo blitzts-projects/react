@@ -1,5 +1,6 @@
 /// <reference path="../vendor/blitz-scriptc/blitz.d.ts" />
-/** Vite-style TSX entry: codemod to strict native TS with `init({ html, css })`. */
+/// <reference path="./jsx.d.ts" />
+/** Vite-style TSX entry: codemod rewrites Vite syntax only; JSX stays intact for scriptc. */
 interface ImportMeta {
   readonly env: { readonly VITE_APP_TITLE: string };
   readonly hot?: { accept(): void };
@@ -8,7 +9,7 @@ interface ImportMeta {
 import "./counter.css";
 import styles from "./counter.module.css";
 import { init, document } from "../vendor/blitz-scriptc/dom.ts";
-import { createElement, useEffect, useState, ReactNode } from "../runtime/react.ts";
+import { useEffect, useState, ReactNode } from "../runtime/react.ts";
 import { createRoot, flushSync } from "../runtime/react-dom.ts";
 import { APP_CSS } from "./counter.generated.css.ts";
 

@@ -1,5 +1,6 @@
 /// <reference path="../vendor/blitz-scriptc/blitz.d.ts" />
-/** Vite-style TSX entry: codemod to strict native TS with `init({ html, css })`. */
+/// <reference path="./jsx.d.ts" />
+/** Vite-style TSX entry: codemod rewrites Vite syntax only; JSX stays intact for scriptc. */
 interface ImportMeta {
     readonly env: {
         readonly VITE_APP_TITLE: string;
@@ -8,9 +9,10 @@ interface ImportMeta {
         accept(): void;
     };
 }
+import { createElement } from "../runtime/react.ts";
 import styles from "./counter.module.generated.ts";
 import { init, document } from "../vendor/blitz-scriptc/dom.ts";
-import { createElement, useEffect, useState, ReactNode } from "../runtime/react.ts";
+import { useEffect, useState, ReactNode } from "../runtime/react.ts";
 import { createRoot, flushSync } from "../runtime/react-dom.ts";
 import { APP_CSS } from "./counter.generated.css.ts";
 init({
@@ -25,13 +27,20 @@ function App(): ReactNode {
     useEffect(() => {
         console.log("mounted:", title);
     }, []);
-    return (createElement("div", { "className": styles.card }, createElement("h1", { "className": styles.title }, title), createElement("p", { "className": styles.subtitle }, "Full React API compiled statically with scriptc. Count =", String(count)), createElement("div", { "className": styles.actions }, createElement("button", { "id": "inc", "className": styles.button, "onClick": () => setCount(count + 1) }, "Increment"), createElement("button", { "className": styles.button, "onClick": () => setCount(0) }, "Reset"))));
+    return (<div className={styles.card}>
+      <h1 className={styles.title}>{title}</h1>
+      <p className={styles.subtitle}>Full React API compiled statically with scriptc. Count = {String(count)}</p>
+      <div className={styles.actions}>
+        <button id="inc" className={styles.button} onClick={() => setCount(count + 1)}>Increment</button>
+        <button className={styles.button} onClick={() => setCount(0)}>Reset</button>
+      </div>
+    </div>);
 }
 const body = document.body;
 if (body === null)
     throw new Error("missing body");
 const root = createRoot(body);
-flushSync(() => root.render(createElement(App, null)));
+flushSync(() => root.render(<App />));
 document.resolve(1000);
 console.log("initial DOM:", body.textContent);
 const inc = document.getElementById("inc");

@@ -1,9 +1,11 @@
 /**
- * TypeScript 7.1 AST codemod: Vite TS/TSX sources -> strict native TS for scriptc.
+ * TypeScript 7.1 AST codemod: Vite TS/TSX sources -> native TS/TSX for scriptc.
  *
- * Uses the TS 7.1 programmatic API (`typescript/sync` + `typescript/ast/*`).
- * It rewrites only syntax that scriptc cannot consume while preserving every
- * TypeScript type annotation, `import type`, `interface`, and `as` expression.
+ * JSX is intentionally preserved verbatim: scriptc >= 0.6 natively lowers JSX
+ * using the nearest tsconfig.json `jsx` / `jsxFactory` / `jsxFragmentFactory`
+ * (or `jsxImportSource`) settings. This codemod only rewrites Vite-specific
+ * syntax that scriptc cannot consume, while preserving every TypeScript type
+ * annotation, `import type`, `interface`, and `as` expression.
  * No JS emit, no Babel, no esbuild, no TS 5.x Strada API.
  */
 import fs from "node:fs";
@@ -69,16 +71,6 @@ function cssModuleSource(classNames) {
     `export default styles;\n`;
 }
 
-function importNamedSymbols(names, moduleSpecifier) {
-  const elements = names.map((name) => f.createImportSpecifier(false, undefined, f.createIdentifier(name)));
-  return f.createImportDeclaration(
-    undefined,
-    f.createImportClause(undefined, undefined, f.createNamedImports(elements)),
-    parseSimpleText(moduleSpecifier),
-    undefined,
-  );
-}
-
 function constantStatement(name, value) {
   return f.createVariableStatement(
     undefined,
@@ -89,24 +81,34 @@ function constantStatement(name, value) {
   );
 }
 
+function importNamedSymbols(names, moduleSpecifier) {
+  const elements = names.map((name) => f.createImportSpecifier(false, undefined, f.createIdentifier(name)));
+  return f.createImportDeclaration(
+    undefined,
+    f.createImportClause(undefined, undefined, f.createNamedImports(elements)),
+    parseSimpleText(moduleSpecifier),
+    undefined,
+  );
+}
+
 /**
- * Rewrite one TS/TSX source file.
+ * Rewrite one TS/TSX source file, leaving JSX nodes intact.
  *
  * @param {object} opts
  * @param {string} opts.fileName Absolute path of the input file.
  * @param {string} opts.sourceText Original TS/TSX source.
  * @param {Record<string, string|number|boolean|null>} opts.defines Static env values.
- * @param {string} [opts.runtimeImport] Module specifier for injected createElement/Fragment.
- * @param {string} opts.root Directory used to resolve relative imports.
+ * @param {string} [opts.jsxRuntimeImport] Module to import jsxFactory/jsxFragmentFactory from when JSX is present.
  * @param {string} [opts.cssOut] Path of the merged author stylesheet to accumulate into.
  * @param {Map<string, string>} [opts.cssChunks] Shared accumulator for merged CSS.
+ * @param {Map<string, string>} [opts.generatedFiles] Shared accumulator for CSS module maps.
  */
 export function transformSource(opts) {
   const {
     fileName,
     sourceText,
     defines = {},
-    runtimeImport = "@blitzts/react",
+    jsxRuntimeImport = "",
     cssChunks = new Map(),
     generatedFiles = new Map(),
   } = opts;
@@ -118,91 +120,15 @@ export function transformSource(opts) {
   const diagnostics = [];
   const cssModuleBindings = new Set();
   const existingImports = new Set();
-  let usedCreateElement = false;
-  let usedFragment = false;
   let droppedCssCount = 0;
+  let hasJsx = false;
+  let usesFragment = false;
 
   const addDiagnostic = (node, code, message, severity = "error") =>
     diagnostics.push(diagnostic(fileName, sf, node, code, message, severity));
 
-  function jsxNameOf(node) {
-    // React JSX convention: lowercase identifiers are intrinsic HTML/SVG tags;
-    // uppercase identifiers and member expressions are component references.
-    if (is.isIdentifier(node)) {
-      const first = node.text.charAt(0);
-      return first === first.toLowerCase() && first !== "_" && first !== "$"
-        ? f.createStringLiteral(node.text, TokenFlags.None)
-        : f.createIdentifier(node.text);
-    }
-    if (is.isPropertyAccessExpression(node)) return visit(node);
-    return parseSimpleText(node.getText(sf));
-  }
-
-  function attributeNameOf(node) {
-    if (is.isIdentifier(node)) return node.text;
-    if (is.isStringLiteral(node)) return node.text;
-    return node.getText(sf);
-  }
-
-  function jsxChildExpr(node) {
-    if (is.isJsxText(node)) {
-      const text = node.getText(sf).replace(/\s+/g, " ").trim();
-      return text ? parseSimpleText(text) : null;
-    }
-    if (is.isJsxExpression(node)) {
-      return node.expression ? visit(node.expression) : f.createToken(SyntaxKind.NullKeyword);
-    }
-    if (is.isJsxElement(node) || is.isJsxSelfClosingElement(node) || is.isJsxFragment(node)) {
-      return visit(node);
-    }
-    return null;
-  }
-
-  function propsOf(attributes) {
-    const props = [];
-    for (const attr of attributes.properties) {
-      if (is.isJsxAttribute(attr)) {
-        const key = parseSimpleText(attributeNameOf(attr.name));
-        let value;
-        if (attr.initializer === undefined) value = f.createToken(SyntaxKind.TrueKeyword);
-        else if (is.isStringLiteral(attr.initializer)) value = attr.initializer;
-        else if (is.isJsxExpression(attr.initializer)) {
-          value = attr.initializer.expression
-            ? visit(attr.initializer.expression)
-            : f.createToken(SyntaxKind.NullKeyword);
-        } else value = visit(attr.initializer);
-        props.push(f.createPropertyAssignment(undefined, key, undefined, undefined, value));
-      } else if (is.isJsxSpreadAttribute(attr)) {
-        props.push(f.createSpreadAssignment(visit(attr.expression)));
-      }
-    }
-    return props.length ? f.createObjectLiteralExpression(props) : f.createToken(SyntaxKind.NullKeyword);
-  }
-
-  function jsxCall(tag, attributes, children) {
-    const args = [tag, propsOf(attributes)];
-    for (const child of children) {
-      const expr = jsxChildExpr(child);
-      if (expr !== null) args.push(expr);
-    }
-    return f.createCallExpression(f.createIdentifier("createElement"), undefined, undefined, args);
-  }
-
   function visit(node) {
     if (node === undefined) return undefined;
-    if (is.isJsxElement(node)) {
-      usedCreateElement = true;
-      return jsxCall(jsxNameOf(node.openingElement.tagName), node.openingElement.attributes, node.children);
-    }
-    if (is.isJsxSelfClosingElement(node)) {
-      usedCreateElement = true;
-      return jsxCall(jsxNameOf(node.tagName), node.attributes, []);
-    }
-    if (is.isJsxFragment(node)) {
-      usedCreateElement = true;
-      usedFragment = true;
-      return jsxCall(f.createIdentifier("Fragment"), { properties: [] }, node.children);
-    }
     // import.meta.env.KEY -> static literal
     if (is.isPropertyAccessExpression(node)) {
       const expr = node.expression;
@@ -244,15 +170,31 @@ export function transformSource(opts) {
         addDiagnostic(node, DIAGNOSTIC_CODES.DYNAMIC_CSS_KEY, "CSS module lookup requires a static string key");
       }
     }
+    // JSX nodes fall through here: their attributes, spread expressions, and
+    // children are visited so Vite syntax inside JSX is rewritten too, while
+    // the JSX syntax itself is kept for scriptc to lower.
+    if (is.isJsxElement(node) || is.isJsxSelfClosingElement(node)) hasJsx = true;
+    if (is.isJsxFragment(node)) {
+      hasJsx = true;
+      usesFragment = true;
+    }
     return visitEachChild(node, visit, undefined);
   }
 
   function topLevel(node) {
+    if (is.isImportDeclaration(node)) {
+      const bindings = node.importClause?.namedBindings;
+      if (bindings !== undefined && is.isNamedImports(bindings)) {
+        for (const el of bindings.elements) {
+          if (el.name?.text) existingImports.add(el.name.text);
+        }
+      }
+    }
     if (is.isImportDeclaration(node) && is.isStringLiteral(node.moduleSpecifier)) {
       const spec = node.moduleSpecifier.text;
       const clause = node.importClause;
       // Side-effect CSS import -> merge into author stylesheet and drop the import.
-      if (/^\.+\/.*\.css$/.test(spec) && clause === undefined) {
+      if (/^\.+\/.*\.css$/.test(spec) && clause === undefined && !spec.endsWith(".module.css")) {
         const abs = path.resolve(path.dirname(fileName), spec);
         if (fs.existsSync(abs)) cssChunks.set(abs, fs.readFileSync(abs, "utf8"));
         else addDiagnostic(node, DIAGNOSTIC_CODES.UNSUPPORTED_IMPORT, `missing CSS import '${spec}'`);
@@ -309,13 +251,6 @@ export function transformSource(opts) {
         addDiagnostic(node, DIAGNOSTIC_CODES.UNSUPPORTED_IMPORT, `unsupported import query '?${query}'`);
         return node;
       }
-      // Track pre-existing createElement / Fragment imports.
-      const bindings = clause?.namedBindings;
-      if (clause && is.isNamedImports(bindings)) {
-        for (const el of bindings.elements) {
-          if (el.name?.text) existingImports.add(el.name.text);
-        }
-      }
     }
     if (is.isIfStatement(node)) {
       const cond = node.expression;
@@ -335,15 +270,24 @@ export function transformSource(opts) {
   }
 
   const transformed = visitEachChild(sf, topLevel, undefined);
+  // Classic JSX (`"jsx": "react"`, `jsxFactory: "createElement"`) requires the
+  // factory to be in scope. Vite's automatic runtime imports it implicitly, so
+  // inject it only when the source keeps JSX and lacks an explicit binding.
   const injected = [];
-  if (usedCreateElement && !existingImports.has("createElement")) injected.push("createElement");
-  if (usedFragment && !existingImports.has("Fragment")) injected.push("Fragment");
+  if (hasJsx && jsxRuntimeImport) {
+    if (!existingImports.has("createElement")) injected.push("createElement");
+    if (usesFragment && !existingImports.has("Fragment")) injected.push("Fragment");
+  }
+  // Insert after the first statement so leading triple-slash directives stay
+  // at the top of the emitted file (TS attaches them to the first statement).
   const statements = [...transformed.statements];
-  if (injected.length > 0) statements.unshift(importNamedSymbols(injected, runtimeImport));
+  if (injected.length > 0) {
+    const pos = statements.length > 0 ? 1 : 0;
+    statements.splice(pos, 0, importNamedSymbols(injected, jsxRuntimeImport));
+  }
   const result = injected.length > 0
     ? f.updateSourceFile(transformed, statements, transformed.endOfFileToken)
     : transformed;
-
   const code = api.printer.printFile(result);
   lease.dispose();
 

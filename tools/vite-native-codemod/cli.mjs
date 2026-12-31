@@ -4,13 +4,15 @@
  *
  * Usage:
  *   node tools/vite-native-codemod/cli.mjs --in examples/counter.tsx \
- *     --out-dir examples/native --runtime-import ../runtime/react.ts \
- *     --define import.meta.env.MODE=production --define NODE_ENV=production \
+ *     --out-dir examples/native --jsx-runtime-import ../runtime/react.ts \
+ *     --define import.meta.env.MODE=production \
  *     --css-out examples/native/app.css
  *
  *   node tools/vite-native-codemod/cli.mjs --in src --check --report diagnostics.json
  *
  * Notes:
+ *   - JSX/TSX is preserved verbatim; scriptc lowers it using the nearest
+ *     tsconfig.json `jsx` / `jsxFactory` / `jsxFragmentFactory` (or `jsxImportSource`).
  *   - --define accepts both `KEY=VALUE` and `import.meta.env.KEY=VALUE` (JSON-parsed;
  *     bare words are treated as strings). Keys are matched without the prefix.
  *   - CSS module imports become static class maps; raw CSS is collected into --css-out
@@ -25,7 +27,7 @@ function parseArgs(argv) {
   const args = {
     in: "",
     outDir: "",
-    runtimeImport: "@blitzts/react",
+    jsxRuntimeImport: "",
     cssOut: "",
     cssExport: "APP_CSS",
     report: "",
@@ -44,7 +46,7 @@ function parseArgs(argv) {
     const value = argv[++i];
     if (key === "in") args.in = value;
     else if (key === "out-dir") args.outDir = value;
-    else if (key === "runtime-import") args.runtimeImport = value;
+    else if (key === "jsx-runtime-import") args.jsxRuntimeImport = value;
     else if (key === "css-out") args.cssOut = value;
     else if (key === "css-export") args.cssExport = value;
     else if (key === "report") args.report = value;
@@ -75,7 +77,7 @@ function collectFiles(input) {
       if (["node_modules", "dist", ".git", ".upstream-react"].includes(e.name)) continue;
       const full = path.join(dir, e.name);
       if (e.isDirectory()) walk(full);
-      else if (/\.tsx?$/.test(e.name) && !e.name.endsWith(".d.ts") && !e.name.endsWith(".generated.ts")) out.push(full);
+      else if (/\.tsx?$/.test(e.name) && !e.name.endsWith(".d.ts") && !e.name.endsWith(".generated.ts") && !e.name.endsWith(".generated.tsx") && !e.name.endsWith(".native.ts")) out.push(full);
     }
   }
   walk(input);
@@ -86,9 +88,10 @@ function outputPath(file, input, args) {
   const rel = path.isAbsolute(input) && !fs.statSync(input).isFile()
     ? path.relative(input, file)
     : path.basename(file);
-  if (args.outDir) return path.resolve(args.outDir, rel.replace(/\.tsx$/, ".ts"));
+  if (args.outDir) return path.resolve(args.outDir, rel);
   // Never overwrite an existing source file: always emit a distinct generated name.
-  if (file.endsWith(".tsx")) return file.replace(/\.tsx$/, ".generated.ts");
+  // Keep .tsx so JSX is preserved for scriptc's tsconfig-driven JSX lowering.
+  if (file.endsWith(".tsx")) return file.replace(/\.tsx$/, ".generated.tsx");
   return file.replace(/\.ts$/, ".native.ts");
 }
 
@@ -108,7 +111,7 @@ function main() {
       fileName: file,
       sourceText,
       defines: args.defines,
-      runtimeImport: args.runtimeImport,
+      jsxRuntimeImport: args.jsxRuntimeImport,
       cssOut: args.cssOut || undefined,
       cssChunks,
       generatedFiles,
