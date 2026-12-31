@@ -24,3 +24,19 @@ jobs:
         run: |
           node tools/publish/react-core-cli.mjs --pack
           node tools/publish/react-dom-cli.mjs --pack
+      - name: Install TS 7.1 codemod dependency
+        working-directory: tools/vite-native-codemod
+        run: npm install --no-audit --no-fund
+      - name: Verify TS 7.1 Vite-native codemod and generated TSX example
+        run: |
+          node tools/vite-native-codemod/cli.mjs --in examples/counter.tsx \
+            --define 'import.meta.env.VITE_APP_TITLE="React + scriptc + Blitz"' \
+            --css-out examples/counter.generated.css --check
+          node tools/vite-native-codemod/cli.mjs --in examples/counter.tsx \
+            --define 'import.meta.env.VITE_APP_TITLE="React + scriptc + Blitz"' \
+            --css-out examples/counter.generated.css
+          ./tools/vite-native-codemod/node_modules/.bin/tsc --ignoreConfig --strict --noEmit \
+            --target es2022 --module esnext --moduleResolution bundler \
+            --allowImportingTsExtensions --skipLibCheck \
+            examples/counter.generated.ts examples/counter.module.generated.ts \
+            examples/counter.generated.css.ts

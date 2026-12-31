@@ -1,0 +1,13 @@
+{
+  "name": "@blitzts/vite-native-codemod",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "TypeScript 7.1 AST codemod: Vite TSX/CSS/env sources to strict native TS for scriptc",
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2"
+  }
+}

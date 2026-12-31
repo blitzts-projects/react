@@ -1,0 +1,12 @@
+/* from: counter.css */
+body { margin: 0; background: #f1f5f9; font-family: sans-serif; }
+button:hover { opacity: 0.9; }
+
+/* from: counter.module.css */
+.card { padding: 32px; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; }
+.card + .card { margin-top: 8px; }
+.title { font-size: 28px; font-weight: bold; color: #0f172a; margin-bottom: 12px; }
+.subtitle { font-size: 16px; color: #475569; margin-bottom: 24px; }
+.actions { display: flex; gap: 12px; }
+.button { padding: 10px 20px; border-radius: 8px; border: none; font-size: 16px; }
+.button:hover { opacity: 0.9; }

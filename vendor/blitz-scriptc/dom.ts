@@ -811,6 +811,8 @@ export class BlitzWindow {
 
 export interface DocumentOptions {
   html?: string;
+  /** Author stylesheet injected as a `<style>` element, resolved by Blitz's Stylo cascade. */
+  css?: string;
   width?: number;
   height?: number;
   scale?: number;
@@ -818,6 +820,44 @@ export interface DocumentOptions {
 }
 
 const DEFAULT_HTML = "<!doctype html><html><head><title>Blitz</title></head><body></body></html>";
+
+function findIgnoreCase(text: string, needle: string): number {
+  const lowerNeedle = needle.toLowerCase();
+  const n = lowerNeedle.length;
+  for (let i = 0; i + n <= text.length; i++) {
+    if (text.substring(i, i + n).toLowerCase() === lowerNeedle) return i;
+  }
+  return -1;
+}
+
+function escapeStyleClose(css: string): string {
+  let result = "";
+  let start = 0;
+  let i = 0;
+  while (i + 7 <= css.length) {
+    if (css.substring(i, i + 7).toLowerCase() === "</style") {
+      result += css.substring(start, i) + "<\\/style";
+      i += 7;
+      start = i;
+    } else {
+      i++;
+    }
+  }
+  return result + css.substring(start);
+}
+
+/** Inject `css` as an author `<style>` so Stylo handles selectors, pseudo-classes and specificity. */
+function withStylesheet(html: string, css: string): string {
+  if (css.length === 0) return html;
+  const style = "<style>" + escapeStyleClose(css) + "</style>";
+  const headClose = findIgnoreCase(html, "</head");
+  if (headClose >= 0) return html.substring(0, headClose) + style + html.substring(headClose);
+  const bodyOpen = findIgnoreCase(html, "<body");
+  if (bodyOpen >= 0) return html.substring(0, bodyOpen) + style + html.substring(bodyOpen);
+  const htmlOpen = findIgnoreCase(html, "<html");
+  if (htmlOpen >= 0) return html.substring(0, htmlOpen) + style + html.substring(htmlOpen);
+  return style + html;
+}
 
 export class BlitzDocument {
   readonly handle: number;
@@ -909,6 +949,10 @@ export class BlitzDocument {
   synthesizeClick(node: BlitzNode): void {
     blitzDocumentSynthesizeClick(this.handle, node.handle);
   }
+  /** Dispatch a pointer event (kind: 1=down, 2=up, 3=move) to drive :hover/:active. */
+  dispatchPointer(kind: number, x: number, y: number, button: number = 0, modifiers: number = 0): void {
+    blitzDocumentDispatchPointer(this.handle, kind, x, y, button, modifiers);
+  }
   destroy(): void {
     blitzDocumentDestroy(this.handle);
   }
@@ -920,7 +964,10 @@ export let window: BlitzWindow;
 
 export function createDocument(options: DocumentOptions = {}): BlitzDocument {
   const eng = options.engine !== undefined ? options.engine : blitzEngineCreate();
-  const html = options.html !== undefined ? options.html : DEFAULT_HTML;
+  const html = withStylesheet(
+    options.html !== undefined ? options.html : DEFAULT_HTML,
+    options.css !== undefined ? options.css : "",
+  );
   const handle = blitzDocumentFromHtml(eng, html);
   if (handle === 0) throw new Error("failed to parse HTML");
   const doc = new BlitzDocument(handle, eng);
@@ -958,6 +1005,7 @@ export function init(options: DocumentOptions = {}): BlitzDocument {
   }
   const opts: DocumentOptions = {
     html: options.html,
+    css: options.css,
     width: options.width,
     height: options.height,
     scale: options.scale,
