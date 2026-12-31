@@ -1,14 +1,24 @@
 {
   "name": "@blitzts/vite-native-codemod",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
-  "description": "TypeScript 7.1 AST codemod: Vite TSX/CSS/env sources to strict native TS for scriptc",
+  "description": "TypeScript 7.1 AST codemod: Vite / Rsbuild TSX/CSS/env sources to strict native TS for scriptc",
+  "bin": {
+    "blitzts-vite-native-codemod": "./cli.mjs"
+  },
+  "files": [
+    "cli.mjs",
+    "build.mjs",
+    "config.mjs",
+    "transform.mjs"
+  ],
   "engines": {
     "node": ">=22"
   },
+  "dependencies": {
+    "typescript": "^7.1.2"
+  },
   "devDependencies": {
-    "typescript": "^7.1.2",
     "vite": "^8.4.6"
   }
 }

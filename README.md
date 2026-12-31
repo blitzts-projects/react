@@ -117,10 +117,7 @@ node tools/create-blitzts-app/cli.mjs my-app \
 # Rsbuild 项目
 node tools/create-blitzts-app/cli.mjs my-rsbuild-app \
   --bundler rsbuild --codemod tools/vite-native-codemod/cli.mjs
-# 或等价入口
-node tools/vite-native-codemod/cli.mjs --create my-app \
-  --bundler vite|rsbuild --template react|vanilla \
-  --codemod tools/vite-native-codemod/cli.mjs
+# 可选参数 --bundler vite|rsbuild --template react|vanilla --name <pkg> --ffi <path> --install
 
 # 发布后与 Vite 同款命令
 npm create @blitzts/app@latest my-app -- --bundler rsbuild --template react
@@ -149,3 +146,11 @@ native 构建器通过 `@rsbuild/core` 的 `loadConfig` / `loadEnv` 读取 `rsbu
 | `html.template` / `html.title` / `html.templateParameters` | EJS `<%= mountId %>` 等替换、剥离 `<script>` → `APP_HTML` |
 | `output.cssModules`、`*.module.css`、`.css?raw` | 静态类名映射 + `APP_CSS` |
 | `import.meta.webpackHot` / `module.hot` | HMR 守卫移除 |
+
+### 发布
+
+`@blitzts/create-app` 与 `@blitzts/vite-native-codemod` 通过 `publish-scaffold.yml` 按顺序发布（使用仓库 secret `NPM_TOKEN`）：
+
+```bash
+gh workflow run publish-scaffold.yml -f version=0.1.0
+```

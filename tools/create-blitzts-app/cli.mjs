@@ -146,6 +146,10 @@ function renderFile(content, vars, rel) {
     const pkg = JSON.parse(text);
     if (vars.__BUNDLER_ID__ === "rsbuild") delete pkg.devDependencies.vite;
     else delete pkg.devDependencies["@rsbuild/core"];
+    // The published codemod is only needed when scripts call node_modules/@blitzts/vite-native-codemod/cli.mjs.
+    if (!vars.__CODEMOD_CLI__.includes("node_modules/@blitzts/vite-native-codemod/cli.mjs")) {
+      delete pkg.devDependencies["@blitzts/vite-native-codemod"];
+    }
     pkg.devDependencies = { ...pkg.devDependencies, ...BUNDLER_CORE_DEPS[vars.__BUNDLER_ID__] };
     if (vars.__TEMPLATE__ === "react") {
       pkg.devDependencies = {
@@ -238,9 +242,11 @@ export function createProject(opts) {
 
   if (!opts.dryRun) fs.mkdirSync(targetDir, { recursive: true });
   for (const [destRel, srcRel] of files) {
+    // npm excludes `.gitignore` from tarballs, so the template stores it as `gitignore`.
+    const outRel = destRel === "gitignore" ? ".gitignore" : destRel;
     const source = fs.readFileSync(path.join(TEMPLATE_DIR, srcRel), "utf8");
-    const content = renderFile(source, vars, destRel);
-    const dest = path.join(targetDir, destRel);
+    const content = renderFile(source, vars, outRel);
+    const dest = path.join(targetDir, outRel);
     console.log(`${opts.dryRun ? "[dry-run] " : ""}${toPosix(path.relative(process.cwd(), dest) || name)}`);
     if (!opts.dryRun) {
       fs.mkdirSync(path.dirname(dest), { recursive: true });

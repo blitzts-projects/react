@@ -65,7 +65,7 @@ jobs:
           for bundler in vite rsbuild; do
             for template in react vanilla; do
               dir="/tmp/blitzts-starter-${bundler}-${template}"
-              node tools/vite-native-codemod/cli.mjs --create "$dir" \
+              node tools/create-blitzts-app/cli.mjs "$dir" \
                 --bundler "$bundler" --template "$template" \
                 --codemod tools/vite-native-codemod/cli.mjs
               (cd "$dir" && npm install --allow-remote=all --no-audit --no-fund \
