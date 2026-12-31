@@ -43,3 +43,20 @@ jobs:
             --jsx react --jsxFactory createElement --jsxFragmentFactory Fragment \
             examples/counter.generated.tsx examples/counter.module.generated.ts \
             examples/counter.generated.css.ts
+      - name: Verify Vite-config-driven native build (default HTML template, zero JS)
+        run: |
+          node tools/vite-native-codemod/cli.mjs --build \
+            --config examples/vite-native/vite.config.mts \
+            --out-dir examples/vite-native/.native \
+            --jsx-runtime-import "@blitzts/react" --dry-run
+          test -z "$(find examples/vite-native/.native \( -name '*.js' -o -name '*.mjs' \))"
+          ./tools/vite-native-codemod/node_modules/.bin/tsc --ignoreConfig --strict --noEmit \
+            --target es2022 --module esnext --moduleResolution bundler \
+            --allowImportingTsExtensions --skipLibCheck \
+            --jsx react --jsxFactory createElement --jsxFragmentFactory Fragment \
+            examples/vite-native/.native/src/main.tsx \
+            examples/vite-native/.native/src/lib/greeting.ts \
+            examples/vite-native/.native/src/card.module.generated.ts \
+            examples/vite-native/.native/app.css.ts \
+            examples/vite-native/.native/index.html.ts \
+            tools/vite-native-codemod/fixtures/native-stubs.d.ts

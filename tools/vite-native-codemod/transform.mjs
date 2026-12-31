@@ -15,6 +15,7 @@ import { ScriptKind, SyntaxKind, NodeFlags, TokenFlags } from "typescript/ast";
 import * as f from "typescript/ast/factory";
 import { visitEachChild } from "typescript/ast/visitor";
 import * as is from "typescript/ast/is";
+import { applyAliases } from "./config.mjs";
 
 export const DIAGNOSTIC_CODES = {
   BLOCKER: "BLITZ1001", // unsupported Vite/scriptc blocker (import.meta.glob, dynamic import, ...)
@@ -98,6 +99,7 @@ function importNamedSymbols(names, moduleSpecifier) {
  * @param {string} opts.fileName Absolute path of the input file.
  * @param {string} opts.sourceText Original TS/TSX source.
  * @param {Record<string, string|number|boolean|null>} opts.defines Static env values.
+ * @param {Array<{find: string, replacement: string}>} [opts.aliases] Vite resolve.alias rules.
  * @param {string} [opts.jsxRuntimeImport] Module to import jsxFactory/jsxFragmentFactory from when JSX is present.
  * @param {string} [opts.cssOut] Path of the merged author stylesheet to accumulate into.
  * @param {Map<string, string>} [opts.cssChunks] Shared accumulator for merged CSS.
@@ -108,6 +110,7 @@ export function transformSource(opts) {
     fileName,
     sourceText,
     defines = {},
+    aliases = [],
     jsxRuntimeImport = "",
     cssChunks = new Map(),
     generatedFiles = new Map(),
@@ -120,6 +123,7 @@ export function transformSource(opts) {
   const diagnostics = [];
   const cssModuleBindings = new Set();
   const existingImports = new Set();
+  const dependencies = new Set();
   let droppedCssCount = 0;
   let hasJsx = false;
   let usesFragment = false;
@@ -191,31 +195,39 @@ export function transformSource(opts) {
       }
     }
     if (is.isImportDeclaration(node) && is.isStringLiteral(node.moduleSpecifier)) {
-      const spec = node.moduleSpecifier.text;
+      const rawSpec = node.moduleSpecifier.text;
+      const qIndex = rawSpec.indexOf("?");
+      const rawBare = qIndex < 0 ? rawSpec : rawSpec.slice(0, qIndex);
+      const query = qIndex < 0 ? "" : rawSpec.slice(qIndex + 1);
+      const bare = aliases.length > 0 ? applyAliases(rawBare, aliases, fileName) : rawBare;
+      const spec = query ? bare + "?" + query : bare;
       const clause = node.importClause;
+      const isLocalPath = bare.startsWith(".") || path.isAbsolute(bare);
       // Side-effect CSS import -> merge into author stylesheet and drop the import.
-      if (/^\.+\/.*\.css$/.test(spec) && clause === undefined && !spec.endsWith(".module.css")) {
-        const abs = path.resolve(path.dirname(fileName), spec);
+      if (isLocalPath && bare.endsWith(".css") && !bare.endsWith(".module.css") && query === "" && clause === undefined) {
+        const abs = path.resolve(path.dirname(fileName), bare);
         if (fs.existsSync(abs)) cssChunks.set(abs, fs.readFileSync(abs, "utf8"));
-        else addDiagnostic(node, DIAGNOSTIC_CODES.UNSUPPORTED_IMPORT, `missing CSS import '${spec}'`);
+        else addDiagnostic(node, DIAGNOSTIC_CODES.UNSUPPORTED_IMPORT, `missing CSS import '${rawSpec}'`);
         droppedCssCount++;
         return undefined;
       }
       // CSS modules -> static class map .ts + collect CSS.
-      if (spec.endsWith(".module.css")) {
-        const abs = path.resolve(path.dirname(fileName), spec);
+      if (bare.endsWith(".module.css") && query === "") {
+        const abs = path.resolve(path.dirname(fileName), bare);
         if (!fs.existsSync(abs)) {
-          addDiagnostic(node, DIAGNOSTIC_CODES.UNSUPPORTED_IMPORT, `missing CSS module '${spec}'`);
+          addDiagnostic(node, DIAGNOSTIC_CODES.UNSUPPORTED_IMPORT, `missing CSS module '${rawSpec}'`);
           return node;
         }
         const css = fs.readFileSync(abs, "utf8");
         cssChunks.set(abs, css);
-        const target = abs.replace(/\.module\.css$/, ".module.generated.ts");
+        const defaultTarget = abs.replace(/\.module\.css$/, ".module.generated.ts");
+        const target = opts.generatedFileTarget ? opts.generatedFileTarget(abs, defaultTarget) : defaultTarget;
         const source = cssModuleSource(extractClassNames(css));
         generatedFiles.set(target, source);
         const localName = clause?.name?.text;
         if (localName) cssModuleBindings.add(localName);
-        const rel = "./" + path.relative(path.dirname(fileName), target).split(path.sep).join("/");
+        const relBase = path.dirname(opts.emitFile || fileName);
+        const rel = "./" + path.relative(relBase, target).split(path.sep).join("/");
         return f.createImportDeclaration(
           undefined,
           f.createImportClause(undefined, clause?.name, clause?.namedBindings),
@@ -224,8 +236,7 @@ export function transformSource(opts) {
         );
       }
       // ?raw / ?url -> static string constant
-      if (spec.includes("?")) {
-        const [bare, query] = spec.split("?");
+      if (query !== "") {
         const abs = path.resolve(path.dirname(fileName), bare);
         const localName = clause?.name?.text;
         if (!localName) {
@@ -250,6 +261,27 @@ export function transformSource(opts) {
         }
         addDiagnostic(node, DIAGNOSTIC_CODES.UNSUPPORTED_IMPORT, `unsupported import query '?${query}'`);
         return node;
+      }
+      // Track local TS/TSX dependencies for the native build's static import graph.
+      if (isLocalPath && query === "" && !bare.endsWith(".css")) {
+        const base = path.resolve(path.dirname(fileName), bare);
+        const candidates = /\.tsx?$/.test(base)
+          ? [base]
+          : [base + ".tsx", base + ".ts", path.join(base, "index.tsx"), path.join(base, "index.ts")];
+        for (const candidate of candidates) {
+          if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+            dependencies.add(candidate);
+            break;
+          }
+        }
+      }
+      if (spec !== rawSpec) {
+        return f.createImportDeclaration(
+          undefined,
+          clause,
+          parseSimpleText(spec),
+          node.attributes,
+        );
       }
     }
     if (is.isIfStatement(node)) {
@@ -297,5 +329,5 @@ export function transformSource(opts) {
       message: `${droppedCssCount} CSS import(s) cannot be carried without --css-out`, severity: "error",
     });
   }
-  return { code, diagnostics, generatedFiles, cssChunks };
+  return { code, diagnostics, generatedFiles, cssChunks, dependencies: [...dependencies] };
 }

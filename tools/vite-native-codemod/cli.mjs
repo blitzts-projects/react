@@ -1,14 +1,17 @@
 #!/usr/bin/env node
 /**
- * Vite -> native TS codemod (TypeScript 7.1 API).
+ * Vite -> native TS builder / codemod (TypeScript 7.1 API).
  *
- * Usage:
+ * Vite-config-driven native build (zero JS emitted):
+ *   node tools/vite-native-codemod/cli.mjs --build \
+ *     --config vite.config.ts --out-dir .native \
+ *     --ffi ../core/blitz-capi/examples/scriptc-app/ffi.json --dry-run
+ *
+ * Single-file codemod:
  *   node tools/vite-native-codemod/cli.mjs --in examples/counter.tsx \
- *     --out-dir examples/native --jsx-runtime-import ../runtime/react.ts \
+ *     --jsx-runtime-import ../runtime/react.ts \
  *     --define import.meta.env.MODE=production \
  *     --css-out examples/native/app.css
- *
- *   node tools/vite-native-codemod/cli.mjs --in src --check --report diagnostics.json
  *
  * Notes:
  *   - JSX/TSX is preserved verbatim; scriptc lowers it using the nearest
@@ -22,6 +25,21 @@
 import fs from "node:fs";
 import path from "node:path";
 import { transformSource } from "./transform.mjs";
+import { runNativeBuild } from "./build.mjs";
+
+function parseDefineValue(value) {
+  const eq = value.indexOf("=");
+  if (eq < 0) throw new Error(`Invalid --define '${value}', expected KEY=VALUE`);
+  const name = value.slice(0, eq).replace(/^import\.meta\.env\./, "");
+  const text = value.slice(eq + 1);
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    parsed = text;
+  }
+  return [name, parsed];
+}
 
 function parseArgs(argv) {
   const args = {
@@ -51,16 +69,7 @@ function parseArgs(argv) {
     else if (key === "css-export") args.cssExport = value;
     else if (key === "report") args.report = value;
     else if (key === "define") {
-      const eq = value.indexOf("=");
-      if (eq < 0) throw new Error(`Invalid --define '${value}', expected KEY=VALUE`);
-      const name = value.slice(0, eq).replace(/^import\.meta\.env\./, "");
-      const text = value.slice(eq + 1);
-      let parsed;
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        parsed = text;
-      }
+      const [name, parsed] = parseDefineValue(value);
       args.defines[name] = parsed;
     } else throw new Error(`Unknown option: --${key}`);
   }
@@ -95,7 +104,76 @@ function outputPath(file, input, args) {
   return file.replace(/\.ts$/, ".native.ts");
 }
 
-function main() {
+function parseBuildArgs(argv) {
+  const args = {
+    configFile: "",
+    root: "",
+    mode: "production",
+    entry: "",
+    outDir: "",
+    jsxRuntimeImport: "",
+    cssExport: "APP_CSS",
+    htmlTemplate: "",
+    initHtml: "",
+    initWidth: "",
+    initHeight: "",
+    initScale: "",
+    initDom: "@blitzts/dom",
+    ffi: "",
+    binaryOut: "",
+    scriptc: "",
+    dryRun: false,
+    skipCoverage: false,
+    noDefaultAliases: false,
+    defines: {},
+  };
+  const flags = {
+    "dry-run": "dryRun",
+    "skip-coverage": "skipCoverage",
+    "no-default-aliases": "noDefaultAliases",
+    "no-init": "noInit",
+  };
+  for (let i = 2; i < argv.length; i++) {
+    const raw = argv[i];
+    if (!raw.startsWith("--")) throw new Error(`Unexpected argument: ${raw}`);
+    const key = raw.slice(2);
+    if (key === "build") continue;
+    if (flags[key]) {
+      args[flags[key]] = true;
+      continue;
+    }
+    if (i + 1 >= argv.length) throw new Error(`Missing value for --${key}`);
+    const value = argv[++i];
+    if (key === "config") args.configFile = value;
+    else if (key === "root") args.root = value;
+    else if (key === "mode") args.mode = value;
+    else if (key === "entry") args.entry = value;
+    else if (key === "out-dir") args.outDir = value;
+    else if (key === "jsx-runtime-import") args.jsxRuntimeImport = value;
+    else if (key === "css-export") args.cssExport = value;
+    else if (key === "html-template") args.htmlTemplate = value;
+    else if (key === "init-html") args.initHtml = value;
+    else if (key === "init-width") args.initWidth = value;
+    else if (key === "init-height") args.initHeight = value;
+    else if (key === "init-scale") args.initScale = value;
+    else if (key === "init-dom") args.initDom = value;
+    else if (key === "ffi") args.ffi = value;
+    else if (key === "binary-out") args.binaryOut = value;
+    else if (key === "scriptc") args.scriptc = value;
+    else if (key === "define") {
+      const [name, parsed] = parseDefineValue(value);
+      args.defines[name] = parsed;
+    } else throw new Error(`Unknown option: --${key}`);
+  }
+  return args;
+}
+
+async function main() {
+  if (process.argv.includes("--build")) {
+    const args = parseBuildArgs(process.argv);
+    await runNativeBuild(args);
+    return;
+  }
   const args = parseArgs(process.argv);
   const input = path.resolve(args.in);
   if (!fs.existsSync(input)) throw new Error(`No such input: ${input}`);
@@ -160,4 +238,7 @@ function main() {
   if (errors.length > 0) process.exitCode = 1;
 }
 
-main();
+main().catch((err) => {
+  console.error(`native build error: ${err.message}`);
+  process.exitCode = 1;
+});

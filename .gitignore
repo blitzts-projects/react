@@ -6,3 +6,4 @@ vendor/facebook-react/
 dist/
 .upstream-react/
 .upstream-react.tar.gz
+.native/
