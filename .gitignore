@@ -2,3 +2,7 @@ node_modules/
 *.log
 .DS_Store
 package-lock.json
+vendor/facebook-react/
+dist/
+.upstream-react/
+.upstream-react.tar.gz

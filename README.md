@@ -8,8 +8,10 @@
 
 | 路径 | 内容 |
 |---|---|
-| `vendor/facebook-react/packages/` | 官方 Flow 源码副本（`react`、`react-dom`、`shared`、`react-reconciler`、`scheduler`、`react-dom-bindings`、`react-server`、`react-client`） |
+| `vendor/facebook-react/packages/` | 官方 Flow 源码副本（**gitignored**，由发布 CLI 自动拉取；官方 `packages/*` 下全部 40 个包） |
 | `tools/flow-to-ts/` | 自研 Flow→TS 转换器（`hermes-parser` AST + `@babel/generator`），含 `__DEV__` 分支消除 |
+| `tools/publish/cli.mjs` | 原生 TS 发布 CLI：Flow→TS、`.ts` 入口与导入重写、严格校验、按目录 `npm publish` |
+| `dist/npm/` | 发布 CLI 生成的 8 个可发布 npm 包目录（**gitignored**） |
 | `generated/` | 工具输出：513 个 `.ts` 文件，0 转换失败，类型完整恢复，0 `any`，0 `__DEV__` |
 | `src/` | 在 `generated/` 基础上应用 scriptc 静态修补：官方 bundler fork 别名解析、2 处循环导入打破 |
 | `runtime/` | 可直接 scriptc 编译运行的严格 TS `react` + `react-dom` 封装，直接调用 Blitz DOM |
@@ -29,6 +31,32 @@ node scripts/postprocess.mjs
 - `AnyTypeAnnotation` / `MixedTypeAnnotation` → `unknown`（不产生 `any`）
 - Flow 特有类型全量映射：`?T` → `T | null | undefined`、`$Keys<T>` → `keyof T`、`$ReadOnly<T>`、`$Shape<T>`、`TypeCastExpression` → `as`、函数类型、对象类型、索引签名、泛型、opaque 类型、declare 声明等
 - 删除全部 `__DEV__` 条件分支与 `__DEV__` 表达式（生产构建语义）
+
+## 发布到 NPM（原生 TS，不编译）
+
+发布 CLI 把官方 `packages/*` 下**全部 8 个包**（`react`、`react-dom`、`react-dom-bindings`、`react-reconciler`、`react-client`、`react-server`、`scheduler`、`shared`）逐个转换为原生 `.ts`，生成可直接按目录 `npm publish` 的包：
+
+```bash
+# 1. 生成 8 个原生 TS npm 包并做严格校验（不发布）；上游源码缺失时自动拉取 pinned commit
+node tools/publish/cli.mjs
+
+# 2. 预览每个包的 tarball 文件清单
+node tools/publish/cli.mjs --pack
+
+# 3. 按目录发布到 npm（按依赖拓扑序）
+node tools/publish/cli.mjs --scope @blitzts --publish --yes
+# 内网 registry 想保留官方包名时：
+node tools/publish/cli.mjs --registry https://your-registry/ --publish --yes
+```
+
+常用选项：`--packages react,react-dom`、`--version <ver>`、`--tag <tag>`、`--access public|restricted`、`--sync`（强制重新拉取官方提交 `599f5cd`）、`--no-verify`。
+
+每个产物包：
+- 只包含 `.ts` 源码 + `package.json` + `LICENSE` + `README.md`，**0 个 `.js` 文件**；
+- `main` / `types` / `exports` 全部指向 `.ts`（含 `./jsx-runtime`、`./client`、`./src/*` 等官方子路径）；
+- 相对导入自动补 `.ts` 扩展名，跨包导入与 `peerDependencies` 在 `--scope` 下同步重写；
+- 发布前校验：`0 any`、`0 __DEV__`、`0 .js`、`exports`/`main` 目标全部存在；
+- 应用 3 处 scriptc 静态修补（官方 bundler alias `ReactFiberConfig.dom`、静态 `ReactSharedInternals` / `ReactDOMSharedInternals`）。
 
 ## 严格 TS 运行时（可运行）
 
