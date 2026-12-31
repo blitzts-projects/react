@@ -256,7 +256,13 @@ export function createProject(opts) {
   }
 
   if (opts.install && !opts.dryRun) {
-    const res = spawnSync("npm", ["install", "--no-audit", "--no-fund"], { cwd: targetDir, stdio: "inherit" });
+    // Node 22 on Windows cannot spawn `npm` directly (only `npm.cmd`).
+    const npmCmd = process.platform === "win32" ? "npm.cmd" : "npm";
+    const res = spawnSync(npmCmd, ["install", "--no-audit", "--no-fund"], {
+      cwd: targetDir,
+      stdio: "inherit",
+      shell: process.platform === "win32",
+    });
     if (res.error) throw new Error(`npm install failed: ${res.error.message}`);
     if (res.status !== 0) throw new Error(`npm install exited with ${res.status}`);
   }
