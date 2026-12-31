@@ -7,7 +7,7 @@
  * Usage:
  *   node tools/publish/react-dom-cli.mjs
  *   node tools/publish/react-dom-cli.mjs --pack
- *   node tools/publish/react-dom-cli.mjs --scope @blitzts --version 19.3.6 --publish --yes
+ *   node tools/publish/react-dom-cli.mjs --scope @blitzts --version 19.3.7 --publish --yes
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -19,7 +19,7 @@ const OUT = path.join(ROOT, "dist/npm/react-dom");
 const FILES = ["client.ts", "host-config.ts", "index.ts"];
 
 function parseArgs(argv) {
-  const args = { scope: "@blitzts", version: "19.3.6", tag: "latest", registry: "", access: "public", publish: false, pack: false, yes: false };
+  const args = { scope: "@blitzts", version: "19.3.7", tag: "latest", registry: "", access: "public", publish: false, pack: false, yes: false };
   const flags = new Set(["publish", "pack", "yes"]);
   for (let i = 2; i < argv.length; i++) {
     const raw = argv[i];

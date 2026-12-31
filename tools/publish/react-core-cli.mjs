@@ -10,7 +10,7 @@
  * Usage:
  *   node tools/publish/react-core-cli.mjs
  *   node tools/publish/react-core-cli.mjs --pack
- *   node tools/publish/react-core-cli.mjs --scope @blitzts --version 19.3.6 --publish --yes
+ *   node tools/publish/react-core-cli.mjs --scope @blitzts --version 19.3.7 --publish --yes
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -42,7 +42,7 @@ const EXCLUDE_RE = [
 const IMPORT_RE = /(\bfrom\s*|\bimport\s*|\bimport\s*\()(["'])([^"']+)\2/g;
 
 function parseArgs(argv) {
-  const args = { scope: "@blitzts", version: "19.3.6", tag: "latest", registry: "", access: "public", publish: false, pack: false, yes: false };
+  const args = { scope: "@blitzts", version: "19.3.7", tag: "latest", registry: "", access: "public", publish: false, pack: false, yes: false };
   const flags = new Set(["publish", "pack", "yes"]);
   for (let i = 2; i < argv.length; i++) {
     const raw = argv[i];
@@ -67,7 +67,10 @@ function collectTs(dir, rel = "", out = []) {
 
 /** Build a self-contained module exporting every Flow builtin global type/value. */
 function buildGlobals() {
-  const src = fs.readFileSync(path.join(SRC, "globals.d.ts"), "utf8");
+  // Merge the Console.timeStamp augmentation into the real global Console;
+  // a module-scoped `export interface Console` does not widen `console`.
+  const src = fs.readFileSync(path.join(SRC, "globals.d.ts"), "utf8")
+    .replace(/interface Console \{[\s\S]*?\}\n/, "");
   const lines = [];
   let inModule = false;
   for (const line of src.split("\n")) {
@@ -96,7 +99,7 @@ function buildGlobals() {
     .replaceAll("__DEV__", "DEV_FLAG")
     .replace("[key: symbol]: DynamicValue", "")
     + "\n" +
-    "\ndeclare global {\n  interface ErrorConstructor {\n    prepareStackTrace?: unknown;\n  }\n}\n" +
+    "\ndeclare global {\n  interface Console {\n    timeStamp(label: string, start?: number, duration?: number, track?: string, group?: string, color?: string): void;\n  }\n  interface ErrorConstructor {\n    prepareStackTrace?: unknown;\n  }\n}\n" +
     "export const setImmediate: (cb: () => void) => number = (cb) => setTimeout(cb, 0) as unknown as number;\n";
 }
 
@@ -262,7 +265,10 @@ function flattenFiberRoot(code) {
  *   - OffscreenInstance._pendingMarkers Set<unknown> (breaks the
  *     TracingMarkerInstance <-> PendingBoundaries <-> OffscreenInstance Set cycle)
  *   - FiberRoot flattened from its 5-way intersection, pingCache restricted to
- *     Map (no WeakMap lowering), next widened to unknown (recursive back-edge)
+ *     Map (no WeakMap lowering); next stays a typed FiberRoot | null back-edge
+ *   - Untyped `unknown` declarations narrowed wherever the surrounding code
+ *     determines the concrete type (exceptions, scheduler clock, callbackNode,
+ *     host-config null stubs, local update/transition/list pointers)
  *   - FiberRootNode initializes every field statically, including current via
  *     an eagerly created host-root Fiber
  */
@@ -277,7 +283,8 @@ function rewriteForStaticLayout(code, rel) {
     code = code.replace(pingBefore, "pingCache: Map<Wakeable, Set<unknown>> | null;");
     const nextBefore = "  next: FiberRoot | null;";
     if (!code.includes(nextBefore)) throw new Error("FiberRoot.next shape changed");
-    code = code.replace(nextBefore, "  next: unknown;");
+    code = code.replace("  callbackNode: unknown;",
+      '  callbackNode: import("../../scheduler/src/forks/Scheduler.ts").Task | null;');
   }
   if (rel === "react-reconciler/src/ReactFiberOffscreenComponent.ts") {
     code = code.replace("  _pendingMarkers: Set<TracingMarkerInstance> | null;", "  _pendingMarkers: Set<unknown> | null;");
@@ -366,9 +373,6 @@ function rewriteForStaticLayout(code, rel) {
     code = code.replaceAll("retryCache = (boundaryFiber.stateNode as Set<Wakeable> | WeakSet<Wakeable> | null);",
       "retryCache = (boundaryFiber.stateNode as Set<Wakeable> | null);");
   }
-  if (rel === "react-reconciler/src/ReactFiberRootScheduler.ts" || rel === "react-reconciler/src/ReactFiberTransition.ts") {
-    code = code.replace(/(=\s*(?:root|firstScheduledRoot|lastScheduledRoot|scheduledRoot|nextRoot)\.next)(;|\b)/g, "$1 as FiberRoot | null$2");
-  }
   if (rel === "shared/ReactSymbols.ts") {
     code = code.replace("const MAYBE_ITERATOR_SYMBOL = Symbol.iterator;\n", "");
     code = code.replace("const FAUX_ITERATOR_SYMBOL",
@@ -448,6 +452,95 @@ function rewriteForStaticLayout(code, rel) {
   if (rel === "scheduler/src/forks/Scheduler.ts") {
     code = code.replace("  return (function (this: unknown) {\n    var previousPriorityLevel = currentPriorityLevel;\n    currentPriorityLevel = parentPriorityLevel;\n    try {\n      return callback.apply(this, (arguments as unknown as []));",
       "  return (function (this: unknown, ...args: Array<unknown>) {\n    var previousPriorityLevel = currentPriorityLevel;\n    currentPriorityLevel = parentPriorityLevel;\n    try {\n      return (callback as (this: unknown, ...args: Array<unknown>) => unknown).apply(this, args);");
+  }
+  if (rel === "react/src/jsx/ReactJSXElement.ts") {
+    // `let propName;` is inferred as `any` by scriptc through for..in loops.
+    code = code.replaceAll("  let propName;", "  let propName: string;");
+  }
+  if (rel === "react/src/ReactChildren.ts") {
+    // `let step;` is inferred as `any` in the iterator while loop (SC6101).
+    code = code.replace("      let step;", "      let step: { done: boolean; value: unknown };");
+  }
+  if (rel === "react/src/ReactStartTransition.ts") {
+    // `scope: () => void` narrows returnValue to `null | undefined`, which has no
+    // unambiguous union conversion to the thenable record (SC2003/SC2004).
+    code = code.replace("export function startTransition(scope: () => void,", "export function startTransition(scope: () => unknown,");
+  }
+  if (rel === "scheduler/src/SchedulerProfiling.ts") {
+    // `ArrayLike<number>` has no scriptc lowering (SC2020), and the cast-object
+    // `.set` call is an unsupported method call (SC1090). Index writes are static.
+    code = code.replace("      newEventLog.set((eventLog as ArrayLike<number>));",
+      "      for (let i = 0; i < eventLog.length; i++) newEventLog[i] = eventLog[i];");
+    code = code.replace("    (eventLog as { set: (...args: Array<unknown>) => unknown }).set(entries, offset);",
+      "    for (let i = 0; i < entries.length; i++) eventLog[offset + i] = entries[i];");
+  }
+  if (rel === "react-reconciler/src/ReactFiberPerformanceTrack.ts") {
+    // `console` only has a direct-call lowering for `timeStamp`; casting it to a
+    // structural object triggers SC1090. The direct call takes the label only
+    // (scriptc's lowering evaluates further arguments but prints nothing).
+    code = code.replace("function userTimingStamp(...args: unknown[]): void {\n  (console as unknown as { timeStamp(...a: unknown[]): void }).timeStamp(...args);\n}",
+      "function userTimingStamp(label: string, start?: number, duration?: number, track?: string, group?: string, color?: string): void {\n  console.timeStamp(label);\n}");
+    code = code.replace('const supportsUserTiming = enableProfilerTimer && typeof console !== "undefined" && typeof console.timeStamp === "function" && (true);',
+      "const supportsUserTiming = enableProfilerTimer;");
+  }
+  // Context-inferred narrowing of `unknown` declarations whose concrete type is
+  // determined by the surrounding code; each one removes dynamic-tier checks.
+  if (rel === "scheduler/src/forks/Scheduler.ts") {
+    code = code.replace("let getCurrentTime: () => number | DOMHighResTimeStamp;", "let getCurrentTime: () => number;");
+  }
+  if (rel === "react-reconciler/src/ReactFiberRootScheduler.ts") {
+    code = code.replace("function cancelCallback(callbackNode: unknown)",
+      'function cancelCallback(callbackNode: import("../../scheduler/src/forks/Scheduler.ts").Task | null)');
+    code = code.replace('Scheduler_cancelCallback(((callbackNode as Task) as import("../../scheduler/src/forks/Scheduler.ts").Task));',
+      "Scheduler_cancelCallback(callbackNode);");
+    code = code.replace("  let prev: unknown = null;", "  let prev: FiberRoot | null = null;");
+    code = code.replace("(prev! as Record<string, unknown>).next = next;", "prev!.next = next;");
+  }
+  if (rel === "react-reconciler/src/ReactFiberHooks.ts") {
+    code = code.replace("  const dispatcher: unknown = ReactSharedInternals.H;", "  const dispatcher: Dispatcher | null = ReactSharedInternals.H;");
+    code = code.replace("  let memoCache: unknown = null;", "  let memoCache: MemoCache | null = null;");
+    code = code.replace("    let newBaseQueueFirst: unknown = null;", "    let newBaseQueueFirst: Update<S, A> | null = null;");
+    code = code.replace("        let prevDispatcher: unknown = null;", "        let prevDispatcher: Dispatcher | null = null;");
+  }
+  if (rel === "react-reconciler/src/ReactFiberConfig.ts") {
+    // All 87 host-config stubs have `return null;` bodies; typing their result
+    // as `null` removes dynamic return values. The ones consumed under concrete
+    // type assertions keep `unknown` so those assertions stay valid TS.
+    code = code.replaceAll("): unknown { return null; }", "): null { return null; }");
+    const CONCRETE_CONSUMERS = [
+      "cloneMutableInstance", "createContainerChildSet", "getBoundingRect",
+      "getSuspenseInstanceFallbackErrorDetails", "resolveSingletonInstance", "setupIntersectionObserver",
+      "cloneMutableTextInstance", "cloneRootViewTransitionContainer", "measureInstance",
+      "cloneInstance", "measureClonedInstance", "canHydrateActivityInstance",
+      "canHydrateSuspenseInstance", "findFiberRoot",
+    ];
+    for (const name of CONCRETE_CONSUMERS) {
+      code = code.replace(new RegExp(`(export function ${name}\\([^)]*)\\): null \\{ return null; \\}`), "$1): unknown { return null; }");
+    }
+  }
+  if (rel === "react-reconciler/src/ReactFiberBeginWork.ts") {
+    code = code.replace("export const SelectiveHydrationException: unknown =", "export const SelectiveHydrationException: Error =");
+    code = code.replace("      let transitions: unknown = null;", "      let transitions: Array<Transition> | null = null;");
+  }
+  if (rel === "react-reconciler/src/ReactFiberHydrationContext.ts") {
+    code = code.replace("export const HydrationMismatchException: unknown =", "export const HydrationMismatchException: Error =");
+  }
+  if (rel === "react-reconciler/src/ReactFiberThenable.ts") {
+    for (const name of ["SuspenseException", "SuspenseyCommitException", "SuspenseActionException"]) {
+      code = code.replace(`export const ${name}: unknown =`, `export const ${name}: Error =`);
+    }
+  }
+  if (rel === "react-reconciler/src/ReactFiberClassUpdateQueue.ts") {
+    code = code.replace("      let newFirst: unknown = null;", "      let newFirst: Update<State> | null = null;");
+    code = code.replace("      let newLast: unknown = null;", "      let newLast: Update<State> | null = null;");
+    code = code.replace("    let newFirstBaseUpdate: unknown = null;", "    let newFirstBaseUpdate: Update<State> | null = null;");
+  }
+  if (rel === "react-reconciler/src/ReactFiberCommitWork.ts") {
+    code = code.replace("    let name: unknown = null;", "    let name: string | null = null;");
+  }
+  if (rel === "react-reconciler/src/ReactFiberTreeReflection.ts") {
+    code = code.replace("let searchTarget: unknown = null;", "let searchTarget: Fiber | null = null;");
+    code = code.replace("let searchBoundary: unknown = null;", "let searchBoundary: Fiber | null = null;");
   }
   // scriptc only lowers string/number index signatures; symbol-keyed casts were
   // Flow-to-TS artifacts used to reach ordinary string properties.
