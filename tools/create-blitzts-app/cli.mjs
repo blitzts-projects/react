@@ -285,7 +285,17 @@ Options:
 `);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+function isMain() {
+  if (!process.argv[1]) return false;
+  try {
+    // npm bin entries are symlinks; resolve to the real path before comparing.
+    return import.meta.url === pathToFileURL(fs.realpathSync(path.resolve(process.argv[1]))).href;
+  } catch {
+    return false;
+  }
+}
+
+if (isMain()) {
   try {
     const opts = parseArgs(process.argv);
     if (opts.help) help();

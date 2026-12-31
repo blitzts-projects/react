@@ -152,5 +152,5 @@ native 构建器通过 `@rsbuild/core` 的 `loadConfig` / `loadEnv` 读取 `rsbu
 `@blitzts/create-app` 与 `@blitzts/vite-native-codemod` 通过 `publish-scaffold.yml` 按顺序发布（使用仓库 secret `NPM_TOKEN`）：
 
 ```bash
-gh workflow run publish-scaffold.yml -f version=0.1.0
+gh workflow run publish-scaffold.yml -f version=0.1.1
 ```
