@@ -354,11 +354,19 @@ function cleanup(packages, args) {
     const npmArgs = ["unpublish", full, "--force"];
     if (args.registry) npmArgs.push("--registry", args.registry);
     console.log(`\n$ npm ${npmArgs.join(" ")}`);
-    const result = spawnSync(npmCmd, npmArgs, { stdio: "inherit" });
+    const result = spawnSync(npmCmd, npmArgs, { encoding: "utf8" });
+    if (result.stdout) process.stdout.write(result.stdout);
+    if (result.stderr) process.stderr.write(result.stderr);
+    const output = (result.stdout ?? "") + (result.stderr ?? "");
     if (result.status !== 0) {
+      if (/E404|404 Not Found|is not in this registry/i.test(output)) {
+        console.log(`Skip ${full} (already absent)`);
+        continue;
+      }
       console.error(`unpublish failed for ${full}`);
       return false;
     }
+    console.log(`Unpublished ${full}`);
   }
   return true;
 }
