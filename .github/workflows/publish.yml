@@ -22,6 +22,11 @@ on:
         required: false
         default: 'latest'
         type: string
+      version:
+        description: 'package version'
+        required: false
+        default: '19.3.0'
+        type: string
       cleanup:
         description: 'comma-separated packages to unpublish before publishing (e.g. react,jest-react)'
         required: false
@@ -63,9 +68,11 @@ jobs:
           REGISTRY: ${{ inputs.registry }}
           ACCESS: ${{ inputs.access }}
           TAG: ${{ inputs.tag }}
+          VERSION: ${{ inputs.version }}
           CLEANUP: ${{ inputs.cleanup }}
         run: |
           ARGS="--publish --yes --tag ${TAG:-latest} --access ${ACCESS:-public}"
+          if [ -n "$VERSION" ]; then ARGS="$ARGS --version $VERSION"; fi
           if [ -n "$SCOPE" ]; then ARGS="$ARGS --scope $SCOPE"; fi
           if [ -n "$REGISTRY" ]; then ARGS="$ARGS --registry $REGISTRY"; fi
           if [ -n "$CLEANUP" ]; then ARGS="$ARGS --cleanup $CLEANUP"; fi
