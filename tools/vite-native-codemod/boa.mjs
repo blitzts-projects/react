@@ -129,7 +129,7 @@ export async function runBoaBuild(opts = {}) {
     console.log(`[boa] backend=boa bundler=${bundler} clean-deps=${clean}`);
     if (opts.dryRun) {
       console.log(`[dry-run] ${cmd} ${args.join(" ")}`);
-      console.log(`[dry-run] ${runner} ${path.join(outDir, "index.html")} --dump-dom --json ${path.join(outDir, "boa-report.json")}`);
+      console.log(`[dry-run] ${runner} --mode web ${path.join(outDir, "index.html")} --dump-dom --json ${path.join(outDir, "boa-report.json")}`);
       return { outDir, bundler, cleanDeps: clean };
     }
     run(cmd, args, workspace);
@@ -139,7 +139,7 @@ export async function runBoaBuild(opts = {}) {
       throw new Error(`BOA backend: expected ${entryHtml} from ${bundler} build`);
     }
     const reportPath = path.join(outDir, "boa-report.json");
-    run(runner, [entryHtml, "--dump-dom", "--json", reportPath], root);
+    run(runner, ["--mode", "web", entryHtml, "--dump-dom", "--json", reportPath], root);
     console.log(`[boa] report: ${reportPath}`);
     return { outDir, entryHtml, reportPath, bundler, cleanDeps: clean };
   } finally {
