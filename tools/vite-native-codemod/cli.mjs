@@ -116,7 +116,7 @@ function parseBuildArgs(argv) {
     mode: "production",
     entry: "",
     outDir: "",
-    jsxRuntimeImport: "",
+    jsxRuntimeImport: undefined,
     cssExport: "APP_CSS",
     htmlTemplate: "",
     initHtml: "",

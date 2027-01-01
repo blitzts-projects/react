@@ -19,6 +19,7 @@ import {
 } from "./config.mjs";
 import { resolveFfiFile } from "./ffi.mjs";
 import { packSelfExtract } from "./self-extract.mjs";
+import { normalizeDefaultImports, lowerJsxForScriptc } from "./native-jsx.mjs";
 
 const JSX_D_TS = `/**
  * Minimal JSX type surface for scriptc's classic JSX lowering.
@@ -27,7 +28,22 @@ const JSX_D_TS = `/**
 declare namespace JSX {
   type Element = unknown;
   interface IntrinsicElements {
-    [tagName: string]: Record<string, unknown>;
+    [tagName: string]: {
+      className?: string;
+      id?: string;
+      style?: Record<string, unknown>;
+      onClick?: (event: import("@blitzts/react").MouseEvent<unknown>) => void;
+      onChange?: (event: import("@blitzts/react").ChangeEvent<{ checked: boolean }>) => void;
+      onInput?: (event: import("@blitzts/react").ChangeEvent<{ checked: boolean }>) => void;
+      onSubmit?: (event: import("@blitzts/react").FormEvent<unknown>) => void;
+      onKeyDown?: (event: import("@blitzts/react").KeyboardEvent<import("@blitzts/dom").BlitzElement>) => void;
+      onKeyUp?: (event: import("@blitzts/react").KeyboardEvent<import("@blitzts/dom").BlitzElement>) => void;
+      onFocus?: (event: import("@blitzts/react").FocusEvent<unknown>) => void;
+      onBlur?: (event: import("@blitzts/react").FocusEvent<unknown>) => void;
+      onMouseEnter?: (event: import("@blitzts/react").MouseEvent<unknown>) => void;
+      onMouseLeave?: (event: import("@blitzts/react").MouseEvent<unknown>) => void;
+      [prop: string]: unknown;
+    };
   }
 }
 `;
@@ -38,9 +54,8 @@ const NATIVE_TSCONFIG = {
     lib: ["ES2022"],
     module: "ESNext",
     moduleResolution: "bundler",
-    jsx: "react",
-    jsxFactory: "createElement",
-    jsxFragmentFactory: "__blitzJsxFragment",
+    jsx: "react-jsx",
+    jsxImportSource: "@blitzts/react",
     strict: true,
     noImplicitAny: true,
     strictNullChecks: true,
@@ -151,6 +166,27 @@ function withInitBootstrap(code, entryOut, outDir, opts, hasCss, hasHtml) {
   return srcLines.join("\n");
 }
 
+/**
+ * Real Vite React projects use `jsx: "react-jsx"` and never import the classic
+ * factory explicitly. Our native tsconfig lowers JSX with `jsx: "react"` +
+ * `jsxFactory: "createElement"`, so inject the runtime import by default when
+ * the project's tsconfig uses the automatic runtime (unless explicitly opted
+ * out with `--jsx-runtime-import ""`).
+ */
+function detectJsxRuntimeImport(sourceRoot, explicit) {
+  if (explicit !== undefined) return explicit;
+  if (!fs.existsSync(path.join(sourceRoot, "node_modules", "@blitzts", "react"))) return "";
+  for (const name of ["tsconfig.app.json", "tsconfig.json"]) {
+    const file = path.join(sourceRoot, name);
+    if (!fs.existsSync(file)) continue;
+    // tsconfig.json legitimately contains comments; match the option directly
+    // instead of requiring strict JSON parsing.
+    const text = fs.readFileSync(file, "utf8");
+    if (/"jsx"\s*:\s*"(react-jsx|react-jsxdev|preserve)"/.test(text)) return "@blitzts/react";
+  }
+  return "";
+}
+
 function runCommand(cmd, args, cwd, dryRun) {
   const display = [cmd, ...args].join(" ");
   if (dryRun) {
@@ -201,6 +237,7 @@ export async function runNativeBuild(opts = {}) {
   const sourceRoot = config.root;
   const outDir = path.resolve(opts.outDir || path.join(sourceRoot, ".native"));
   const jsxDts = path.join(outDir, "jsx.d.ts");
+  const jsxRuntimeImport = detectJsxRuntimeImport(sourceRoot, opts.jsxRuntimeImport);
 
   const explicitHtmlString = opts.initHtml && !fs.existsSync(opts.initHtml) ? opts.initHtml : "";
   const templateFile = findHtmlTemplate(
@@ -264,7 +301,7 @@ export async function runNativeBuild(opts = {}) {
       sourceText: fs.readFileSync(file, "utf8"),
       defines: config.defines,
       aliases: config.aliases,
-      jsxRuntimeImport: opts.jsxRuntimeImport,
+      jsxRuntimeImport,
       globalImports: opts.noGlobalImports ? null : DEFAULT_GLOBAL_IMPORTS,
       cssOut: outDir,
       cssChunks,
@@ -303,6 +340,7 @@ export async function runNativeBuild(opts = {}) {
     }
     finalCode = withNativeHostAdapter(finalCode);
     if (dest === entryOut) finalCode = withGlobalBootstrap(finalCode, { ...opts, sourceRoot });
+    finalCode = lowerJsxForScriptc(normalizeDefaultImports(finalCode, dest), dest);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, finalCode);
   }

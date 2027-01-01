@@ -32,7 +32,12 @@ export function createRoot(container: BlitzNode): Root {
   );
   return {
     render(children: unknown): void {
-      reconciler.updateContainer(children as unknown as Parameters<typeof reconciler.updateContainer>[0], root, null, null);
+      // Blitz native apps have no browser event loop to drive React's
+      // concurrent scheduler; flushSync lets unmodified Vite entries
+      // (`createRoot(...).render(<App />)`) paint on the first tick.
+      flushSync(() => {
+        reconciler.updateContainer(children as unknown as Parameters<typeof reconciler.updateContainer>[0], root, null, null);
+      });
     },
     unmount(): void {
       reconciler.updateContainer(null, root, null, null);

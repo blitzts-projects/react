@@ -102,8 +102,32 @@ function buildGlobals() {
     .replace("[key: symbol]: DynamicValue", "")
     + "\n" +
     "\ndeclare global {\n  interface Console {\n    timeStamp(label: string, start?: number, duration?: number, track?: string, group?: string, color?: string): void;\n  }\n}\n" +
-    "export const setImmediate: (cb: () => void) => number = (cb) => setTimeout(cb, 0) as unknown as number;\n";
+    "export const setImmediate: (cb: () => void) => number = (cb) => setTimeout(cb, 0) as unknown as number;\n" +
+    // scriptc's type world has no DOM lib; ReactTypes.ts references FormData
+    // in ReactCustomFormAction.data. Declaring it in BlitztsGlobals.ts makes
+    // injectGlobalImports() add an explicit type import to that file.
+    "export type FormData = unknown;\n";
 }
+
+/** Automatic JSX runtime required by scriptc's `jsx: "react-jsx"` lowering. */
+const JSX_RUNTIME_TS = `/**
+ * Automatic JSX runtime for scriptc's \`jsx: "react-jsx"\` lowering.
+ * Routes through createElement so key/ref extraction and element shape stay
+ * identical to the classic runtime.
+ */
+import { createElement } from "./react/src/ReactClient.ts";
+import { REACT_FRAGMENT_TYPE } from "./shared/ReactSymbols.ts";
+
+export const Fragment = REACT_FRAGMENT_TYPE;
+
+export function jsx(type: unknown, config: Record<string, unknown>, key?: unknown): unknown {
+  return createElement(type, key === undefined ? config : { ...config, key });
+}
+
+export function jsxs(type: unknown, config: Record<string, unknown>, key?: unknown): unknown {
+  return jsx(type, config, key);
+}
+`;
 
 const STUBS = `/** Static type/value stubs for React server-only and react-dom modules. */
 export type Ledger<T> = { kind: unknown; entries: Array<T>; totals: unknown };
@@ -599,6 +623,21 @@ function main() {
       code = code.replace("export function createElement(type: unknown, config: Record<string, unknown>, ...childrenArgs: Array<unknown>)",
         "export function createElement(type: unknown, config: Record<string, unknown> | null = null, ...childrenArgs: Array<unknown>)");
     }
+    // scriptc's type world excludes lib.dom; ReactTypes.ts's FormData field
+    // needs an explicit type import from our self-contained globals module.
+    if (rel === "shared/ReactTypes.ts") {
+      code = 'import type { FormData } from "../BlitztsGlobals.ts";\n' + code;
+    }
+    // @types/react's useRef<T>(initialValue: T | null) accepts null even when
+    // T is an element type (e.g. useRef<HTMLInputElement>(null)).
+    if (rel === "react/src/ReactHooks.ts") {
+      code = code.replace("export function useRef<T>(initialValue: T): {\n  current: T;\n}",
+        "export function useRef<T>(initialValue: T | null): {\n  current: T | null;\n}");
+    }
+    if (rel === "react-reconciler/src/ReactInternalTypes.ts") {
+      code = code.replace("useRef: <T>(initialValue: T) => {\n    current: T;\n  };",
+        "useRef: <T>(initialValue: T | null) => {\n    current: T | null;\n  };");
+    }
     code = rewriteForStaticLayout(code, rel);
     const dest = path.join(OUT, rel);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
@@ -606,13 +645,19 @@ function main() {
   }
   fs.writeFileSync(path.join(OUT, "BlitztsGlobals.ts"), rewriteImports(buildGlobals(), "BlitztsGlobals.ts", fileSet));
   fs.writeFileSync(path.join(OUT, "BlitztsStubs.ts"), STUBS);
+  fs.writeFileSync(path.join(OUT, "jsx-runtime.ts"), JSX_RUNTIME_TS);
   fs.copyFileSync(
     path.join(ROOT, "tools/publish/BlitztsTypes.template.ts"),
     path.join(OUT, "BlitztsTypes.ts"),
   );
+  fs.copyFileSync(
+    path.join(ROOT, "tools/publish/ReactNamespace.template.ts"),
+    path.join(OUT, "ReactNamespace.ts"),
+  );
   fs.writeFileSync(path.join(OUT, "index.ts"), [
     'import "./BlitztsGlobals.ts";',
     'export * from "./BlitztsTypes.ts";',
+    'export * from "./ReactNamespace.ts";',
     'export * from "./react/src/ReactClient.ts";',
     'export { default as Reconciler } from "./react-reconciler/src/ReactFiberReconciler.ts";',
     'export { configureHostConfig } from "./react-reconciler/src/ReactFiberConfig.ts";',
@@ -635,8 +680,8 @@ function main() {
     exports: {
       ".": "./index.ts",
       "./react": "./react/src/ReactClient.ts",
-      "./jsx-runtime": "./react/src/jsx/ReactJSXRuntime.ts",
-      "./jsx-dev-runtime": "./react/src/jsx/ReactJSXDevRuntime.ts",
+      "./jsx-runtime": "./jsx-runtime.ts",
+      "./jsx-dev-runtime": "./jsx-runtime.ts",
       "./reconciler": "./react-reconciler/src/ReactFiberReconciler.ts",
       "./host-config": "./react-reconciler/src/ReactFiberConfig.ts",
       "./package.json": "./package.json",

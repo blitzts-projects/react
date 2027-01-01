@@ -11,6 +11,7 @@
     "build.mjs",
     "config.mjs",
     "ffi.mjs",
+    "native-jsx.mjs",
     "self-extract.mjs",
     "self-extract-launcher.c",
     "transform.mjs"
