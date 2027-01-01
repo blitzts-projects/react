@@ -126,6 +126,7 @@ export const DEFAULT_GLOBAL_IMPORTS = {
     "MouseEvent", "MutationObserver", "NodeFilter", "Range", "ResizeObserver",
     "Selection", "WheelEvent", "KeyboardEvent", "FocusEvent", "PointerEvent",
     "ClipboardEvent", "StorageEvent", "ErrorEvent", "CompositionEvent", "DragEvent",
+    "localStorage", "sessionStorage",
     "cancelAnimationFrame", "getComputedStyle", "matchMedia", "requestAnimationFrame",
   ],
 };

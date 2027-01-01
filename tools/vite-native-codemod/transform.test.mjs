@@ -44,4 +44,9 @@ const jsx = run("jsx.tsx",
 assert.match(jsx, /import \{ createElement \} from "@blitzts\/react";/);
 assert.match(jsx, /import \{ MouseEvent \} from "@blitzts\/dom";/);
 
+const storage = run("storage.ts",
+  'localStorage.setItem("k", "v");\n'
+  + 'console.log(window.localStorage.getItem("k"), sessionStorage.length);\n');
+assert.match(storage, /import \{ localStorage, sessionStorage \} from "@blitzts\/dom";/);
+
 console.log("Web-global codemod tests passed");

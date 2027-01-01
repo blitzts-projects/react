@@ -9,7 +9,7 @@
 | `__CONFIG_FILE__` | 标准 __BUNDLER__ 配置（`@` alias、`define`、`css.modules`、`source.entry` / `build.rollupOptions.input`） |
 | `tsconfig.json` | 浏览器开发严格 TS 配置（`jsx: "__VITE_JSX__"`, `__ENV_TYPES__`） |
 | `tsconfig.native.json` | `.native` 生成的严格 TS 校验配置（classic JSX，供 scriptc 使用） |
-| `native-stubs.d.ts` | `@blitzts/dom` / `@blitzts/react` 的最小类型声明，供 `native:check` 使用 |
+| `native-stubs.d.ts` | scriptc 原生全局的最小类型声明，供 `native:check` 使用（不含浏览器 DOM lib，避免与 `@blitzts/dom/globals` 冲突；浏览器侧 `typecheck` 仍使用标准 DOM lib） |
 | `index.html` | __BUNDLER__ HTML 模板（__HTML_DESC__） |
 | `.env` | `__ENV_PREFIX__*` 环境变量，构建时静态内联到 TS |
 | `src/main.__ENTRY_EXT__` | 业务组件/模型定义：JSX/TSX（保留 JSX 交 scriptc 降级）、CSS、CSS Modules、`?raw`、`@` alias、`import.meta.env` |
@@ -28,7 +28,11 @@ npm run native:check   # 生成 .native/*.ts(x) + APP_CSS / APP_HTML，严格校
 npm run native:build   # 在 native:check 基础上执行 scriptc coverage + scriptc build
 ```
 
-`native:build` 默认读取 `__FFI_PATH__`（201 个 C ABI bindings，ABI v2）。`@blitzts/dom` 以 `optionalDependencies` 声明四个平台原生库（Linux x64 / macOS arm64+x64 / Windows x64），npm 按当前平台只安装匹配的一个；codemod 自动把其绝对路径写入 `.native/ffi.json` 供 `scriptc` 链接，无需手工配置或本地编译 Rust。
+`native:build` 默认读取 `__FFI_PATH__`（207 个 C ABI bindings，ABI v2）。`@blitzts/dom` 以 `optionalDependencies` 声明四个平台原生库（Linux x64 / macOS arm64+x64 / Windows x64），npm 按当前平台只安装匹配的一个；codemod 自动把其绝对路径写入 `.native/ffi.json` 供 `scriptc` 链接，无需手工配置或本地编译 Rust。
+
+## Web 全局对象（入口自动注入）
+
+`ffi.json` 只能导出 C 函数，无法注入 `window.document` / `window.localStorage` 这类全局对象。codemod 会在生成的 native 入口**最开始**插入 `import "@blitzts/dom/globals";`，由 `@blitzts/dom` 在 `globalThis` 上一次性安装标准 Web 全局：`window`、`document`、`location`、`history`、`localStorage`、`sessionStorage` 以及 DOM 构造器/函数（`MouseEvent`、`getComputedStyle`、`requestAnimationFrame` 等）。所有模块（含未改造的第三方 TS 库）均可直接使用，无需逐文件 import。若脚本使用裸 `localStorage` / `sessionStorage`，codemod 也会按需注入 `@blitzts/dom` 的具名导入以绕开 scriptc 内置全局声明限制；可用 `--no-globals` 关闭入口注入。
 
 若需要显示真实的操作系统窗口，在 native 入口调用 `@blitzts/dom` 的 `showWindow(title?, icon?)`：它创建 winit 窗口并用 softbuffer 持续呈现 Blitz 渲染帧，窗口事件会转发给文档。窗口初始标题与图标对齐 Web 标准，默认取自 `index.html` 的 `<title>` 与 `<link rel="icon">`（本地 PNG/ICO 由 codemod 内联为 `data:` URI；Rsbuild 也支持 `html.title` / `html.favicon`）；运行时修改 `document.title` 或 `<link rel="icon">` 会同步更新窗口。未调用时构建仍为无头离屏模式（适合 CI / 截图导出）。
 

@@ -126,6 +126,8 @@ function parseBuildArgs(argv) {
     dryRun: false,
     skipCoverage: false,
     noDefaultAliases: false,
+    noInit: false,
+    noGlobals: false,
     defines: {},
   };
   const flags = {
@@ -133,6 +135,7 @@ function parseBuildArgs(argv) {
     "skip-coverage": "skipCoverage",
     "no-default-aliases": "noDefaultAliases",
     "no-init": "noInit",
+    "no-globals": "noGlobals",
   };
   for (let i = 2; i < argv.length; i++) {
     const raw = argv[i];

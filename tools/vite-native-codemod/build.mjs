@@ -32,6 +32,7 @@ declare namespace JSX {
 const NATIVE_TSCONFIG = {
   compilerOptions: {
     target: "ES2022",
+    lib: ["ES2022"],
     module: "ESNext",
     moduleResolution: "bundler",
     jsx: "react",
@@ -91,6 +92,9 @@ function insertImportsAfterDirectives(code, importLines) {
  * component-definition entries are left untouched.
  */
 function withNativeHostAdapter(code) {
+  // `globalThis.document` is installed at entry startup, but `tsc` still sees
+  // lib.dom's `Document` type for bare `document`; keep the local binding so
+  // native type-checking resolves `document` to `BlitzDocument`.
   const hasLocalDocument = /\b(?:const|let|var|function|class)\s+document\b/.test(code);
   const importedDocument = /import\s*\{[^}]*\bdocument\b[^}]*\}\s*from\s*["']@blitzts\/dom["']/.test(code);
   const importLines = [];
@@ -98,6 +102,23 @@ function withNativeHostAdapter(code) {
     importLines.push('import { document } from "@blitzts/dom";');
   }
   return insertImportsAfterDirectives(code, importLines);
+}
+
+/**
+ * Install standard Web globals once at the very start of the native entry.
+ * `ffi.json` can only bind C functions, so a single side-effect import is the
+ * cleanest way to make `window.document`, `window.localStorage`, `document`,
+ * `location`, `history` and DOM constructors available to all modules
+ * (including unmodified third-party TS sources) without per-file imports.
+ */
+function withGlobalBootstrap(code, opts = {}) {
+  if (opts.noGlobals) return code;
+  // Only inject when the installed @blitzts/dom provides the globals entry;
+  // keeps codemod compatible with older dom releases during rollout.
+  const globalsEntry = opts.sourceRoot
+    && path.join(opts.sourceRoot, "node_modules", "@blitzts", "dom", "globals.ts");
+  if (!globalsEntry || !fs.existsSync(globalsEntry)) return code;
+  return insertImportsAfterDirectives(code, ['import "@blitzts/dom/globals";']);
 }
 
 function withInitBootstrap(code, entryOut, outDir, opts, hasCss, hasHtml) {
@@ -153,6 +174,7 @@ function runCommand(cmd, args, cwd, dryRun) {
  * @param {string} [opts.htmlTemplate] Explicit HTML template path (defaults to Vite's index.html / public/*.html).
  * @param {string} [opts.initHtml] Inject `init({ html, css })` into the entry (HTML string or file path).
  * @param {boolean} [opts.noInit] Disable automatic `init({ html, css })` injection.
+ * @param {boolean} [opts.noGlobals] Disable entry-side Web-global injection.
  * @param {number} [opts.initWidth] Viewport width for injected init.
  * @param {number} [opts.initHeight] Viewport height for injected init.
  * @param {number} [opts.initScale] Scale for injected init.
@@ -270,6 +292,7 @@ export async function runNativeBuild(opts = {}) {
       );
     }
     finalCode = withNativeHostAdapter(finalCode);
+    if (dest === entryOut) finalCode = withGlobalBootstrap(finalCode, { ...opts, sourceRoot });
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, finalCode);
   }
