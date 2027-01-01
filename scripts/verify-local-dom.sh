@@ -6,6 +6,10 @@ REACT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CORE_DIR="${CORE_DIR:-/workspace/core}"
 DOM_DIST="${DOM_DIST:-$CORE_DIR/dist/npm/dom}"
 
+# npm normalizes GitHub git dependencies to SSH; CI runners have no SSH key.
+git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
+git config --global url."https://github.com/".insteadOf "git@github.com:"
+
 echo "=== Generating local @blitzts/dom ==="
 (cd "$CORE_DIR" && node tools/publish/cli.mjs)
 
