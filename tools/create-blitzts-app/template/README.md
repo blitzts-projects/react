@@ -28,9 +28,33 @@ npm run native:check   # 生成 .native/*.ts(x) + APP_CSS / APP_HTML，严格校
 npm run native:build   # 在 native:check 基础上执行 scriptc coverage + scriptc build
 ```
 
-`native:build` 默认读取 `__FFI_PATH__`（180 个 C ABI bindings，ABI v2）。`@blitzts/dom` 以 `optionalDependencies` 声明四个平台原生库（Linux x64 / macOS arm64+x64 / Windows x64），npm 按当前平台只安装匹配的一个；codemod 自动把其绝对路径写入 `.native/ffi.json` 供 `scriptc` 链接，无需手工配置或本地编译 Rust。
+`native:build` 默认读取 `__FFI_PATH__`（201 个 C ABI bindings，ABI v2）。`@blitzts/dom` 以 `optionalDependencies` 声明四个平台原生库（Linux x64 / macOS arm64+x64 / Windows x64），npm 按当前平台只安装匹配的一个；codemod 自动把其绝对路径写入 `.native/ffi.json` 供 `scriptc` 链接，无需手工配置或本地编译 Rust。
 
 若需要显示真实的操作系统窗口，在 native 入口调用 `@blitzts/dom` 的 `showWindow(title?, icon?)`：它创建 winit 窗口并用 softbuffer 持续呈现 Blitz 渲染帧，窗口事件会转发给文档。窗口初始标题与图标对齐 Web 标准，默认取自 `index.html` 的 `<title>` 与 `<link rel="icon">`（本地 PNG/ICO 由 codemod 内联为 `data:` URI；Rsbuild 也支持 `html.title` / `html.favicon`）；运行时修改 `document.title` 或 `<link rel="icon">` 会同步更新窗口。未调用时构建仍为无头离屏模式（适合 CI / 截图导出）。
+
+## 窗口外观（对齐 Web 标准）
+
+| 外观 | 配置来源 | 说明 |
+|---|---|---|
+| 标题栏背景色 | `<meta name="theme-color" content="#ffffff">` | 支持 `#rgb`、`#rrggbb`、`rgb(r, g, b)`，以及 `media="(prefers-color-scheme: dark)"`；Windows 同步 DWM 标题栏/边框/文字对比色 |
+| 明暗主题 | `<meta name="color-scheme" content="light">` 或 CSS `color-scheme` | 同步原生窗口主题（Windows DWM / macOS / GTK） |
+| 标题对齐 | 原生标题栏由 OS/WM 决定；自绘时由 CSS `text-align` 决定 | Windows/macOS 原生居左，部分 Linux WM 居中；需要左/中/右完全一致请使用下面的自定义标题栏 |
+| 窗口圆角 | 默认启用平台原生圆角 | Windows 11 DWM `DWMWCP_ROUND`、macOS 原生圆角；Linux 由 WM 决定；CSS `border-radius` 控制页面元素圆角，不裁切窗口本身 |
+
+想完全掌控标题栏背景色、标题居左/居中/居右与圆角，用 HTML/CSS 自定义标题栏即可：**只要 CSS 中出现 `app-region: drag`（或元素带 `app-region="drag"` / `data-app-region="drag"`），`showWindow()` 会自动切换为无边框窗口**，标题栏就是一个普通 DOM 元素：
+
+```html
+<header class="titlebar">
+  <span class="title">BlitzTS</span>
+  <button onclick="windowControls('minimize')">−</button>
+  <button onclick="windowControls('maximize')">□</button>
+  <button onclick="windowControls('close')">×</button>
+</header>
+```
+```css
+.titlebar { app-region: drag; background: #2563eb; color: #fff; text-align: center; }
+```
+从 TS 侧调用 `windowControls("drag" | "minimize" | "maximize" | "close")` 可驱动拖拽与系统窗口按钮。
 
 ## __BUNDLER__ 语法支持
 

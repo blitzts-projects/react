@@ -3,7 +3,7 @@
  * Resolve `ffi.json` and the platform-specific Blitz C ABI library for
  * `scriptc coverage` / `scriptc build`.
  *
- * `@blitzts/dom/ffi.json` ships all 180 C ABI bindings with `libraries: []`
+ * `@blitzts/dom/ffi.json` ships all 201 C ABI bindings with `libraries: []`
  * because the native library is platform-specific. npm installs the matching
  * `@blitzts/blitz-capi-<platform>` optional dependency (linux-x64,
  * darwin-arm64, darwin-x64, win32-x64); this module binds its absolute library

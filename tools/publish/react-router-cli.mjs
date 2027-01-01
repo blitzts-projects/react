@@ -643,7 +643,7 @@ function main() {
     },
     files: ["LICENSE", "README.md", "**/*.ts", "**/*.tsx"],
     sideEffects: false,
-    dependencies: { "@blitzts/dom": "^0.2.0", "@blitzts/react": "^19.3.10" },
+    dependencies: { "@blitzts/dom": "^0.3.0", "@blitzts/react": "^19.3.10" },
     repository: {
       type: "git",
       url: "https://github.com/blitzts-projects/react.git",

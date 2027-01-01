@@ -12,8 +12,8 @@
     "native:build": "__CODEMOD_CLI__ --build --config __CONFIG_FILE__ --out-dir .native --ffi __FFI_PATH__ --binary-out dist/app __JSX_RUNTIME_FLAG__"
   },
   "devDependencies": {
-    "@blitzts/dom": "^0.2.0",
-    "@blitzts/vite-native-codemod": "^0.1.11",
+    "@blitzts/dom": "^0.3.0",
+    "@blitzts/vite-native-codemod": "^0.1.12",
     "@types/node": "^22.15.0",
     "typescript": "^5.9.3",
     "vite": "^8.4.6"
