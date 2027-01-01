@@ -17,6 +17,7 @@
     "node": ">=22"
   },
   "dependencies": {
+    "@blitzts/port": "github:blitzts-projects/port",
     "typescript": "^7.1.2"
   },
   "devDependencies": {
