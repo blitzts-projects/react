@@ -606,8 +606,13 @@ function main() {
   }
   fs.writeFileSync(path.join(OUT, "BlitztsGlobals.ts"), rewriteImports(buildGlobals(), "BlitztsGlobals.ts", fileSet));
   fs.writeFileSync(path.join(OUT, "BlitztsStubs.ts"), STUBS);
+  fs.copyFileSync(
+    path.join(ROOT, "tools/publish/BlitztsTypes.template.ts"),
+    path.join(OUT, "BlitztsTypes.ts"),
+  );
   fs.writeFileSync(path.join(OUT, "index.ts"), [
     'import "./BlitztsGlobals.ts";',
+    'export * from "./BlitztsTypes.ts";',
     'export * from "./react/src/ReactClient.ts";',
     'export { default as Reconciler } from "./react-reconciler/src/ReactFiberReconciler.ts";',
     'export { configureHostConfig } from "./react-reconciler/src/ReactFiberConfig.ts";',

@@ -314,6 +314,21 @@ const BLOCK_LIKE = (node) =>
   is.isBlock(node) || is.isForStatement(node) || is.isForInStatement(node)
   || is.isForOfStatement(node) || is.isSwitchStatement(node) || is.isCatchClause(node);
 
+function usesReactNamespace(sf) {
+  let found = false;
+  function scan(node) {
+    if (found || node === undefined || node === null) return;
+    if ((is.isPropertyAccessExpression(node) && is.isIdentifier(node.expression) && node.expression.text === "React")
+      || (is.isQualifiedName(node) && is.isIdentifier(node.left) && node.left.text === "React")) {
+      found = true;
+      return;
+    }
+    node.forEachChild?.(scan);
+  }
+  scan(sf);
+  return found;
+}
+
 function collectBareGlobals(sf, symbolSet, boundNames) {
   const needed = new Set();
   const scopes = [new Set(boundNames)];
@@ -413,6 +428,7 @@ export function transformSource(opts) {
   let droppedCssCount = 0;
   let hasJsx = false;
   let usesFragment = false;
+  let usesPluralRules = false;
 
   const addDiagnostic = (node, code, message, severity = "error") =>
     diagnostics.push(diagnostic(fileName, sf, node, code, message, severity));
@@ -587,6 +603,18 @@ export function transformSource(opts) {
       hasJsx = true;
       usesFragment = true;
     }
+    // `Intl.PluralRules` has no scriptc lowering; bind a pure-TS CLDR-lite class instead.
+    if (
+      (is.isPropertyAccessExpression(node) &&
+        is.isIdentifier(node.expression) && node.expression.text === "Intl" &&
+        node.name?.text === "PluralRules") ||
+      (is.isQualifiedName(node) &&
+        is.isIdentifier(node.left) && node.left.text === "Intl" &&
+        node.right?.text === "PluralRules")
+    ) {
+      usesPluralRules = true;
+      return f.createIdentifier("__blitzPluralRules");
+    }
     const updated = visitEachChild(node, visit, undefined);
     // Track `const loaders = __blitzGlobN.default` so dynamic lookups can be rewritten.
     if (is.isVariableDeclaration(updated) && is.isIdentifier(updated.name) && updated.initializer
@@ -728,6 +756,20 @@ export function transformSource(opts) {
         addDiagnostic(node, DIAGNOSTIC_CODES.UNSUPPORTED_IMPORT, `unsupported import query '?${query}'`);
         return node;
       }
+      // Bundler asset default import (e.g. `import logo from "./logo.svg"`):
+      // scriptc forbids default imports, so lower it to the static path string.
+      if (
+        isLocalPath && query === "" && clause?.name &&
+        /\.(svg|png|jpe?g|gif|webp|ico|avif|bmp|woff2?|ttf|otf|eot|mp3|mp4|wav|pdf)$/i.test(bare)
+      ) {
+        addDiagnostic(
+          node,
+          DIAGNOSTIC_CODES.UNSUPPORTED_IMPORT,
+          `asset default import '${rawSpec}' becomes a static path string`,
+          "warning",
+        );
+        return constantStatement(clause.name.text, bare);
+      }
       // Track local TS/TSX dependencies for the native build's static import graph.
       if (isLocalPath && query === "" && !bare.endsWith(".css")) {
         const base = path.resolve(path.dirname(fileName), bare);
@@ -745,6 +787,26 @@ export function transformSource(opts) {
         return f.createImportDeclaration(
           undefined,
           clause,
+          parseSimpleText(spec),
+          node.attributes,
+        );
+      }
+    }
+    // `export { ... } from "@/alias"` also needs Vite alias expansion; otherwise
+    // scriptc treats the unresolved alias as a package re-export (SC1014).
+    if (is.isExportDeclaration(node) && node.moduleSpecifier && is.isStringLiteral(node.moduleSpecifier)) {
+      const rawSpec = node.moduleSpecifier.text;
+      const bare = aliases.length > 0 ? applyAliases(rawSpec, aliases, fileName) : rawSpec;
+      let spec = bare;
+      if (bare.startsWith(".") || path.isAbsolute(bare)) {
+        const target = resolveLocalTsFile(bare);
+        if (target) spec = relFrom(emitFrom, target);
+      }
+      if (spec !== rawSpec) {
+        return f.createExportDeclaration(
+          node.modifiers,
+          node.isTypeOnly,
+          node.exportClause,
           parseSimpleText(spec),
           node.attributes,
         );
@@ -773,6 +835,10 @@ export function transformSource(opts) {
     if (!existingImports.has("createElement")) injected.push("createElement");
     if (usesFragment && !existingImports.has("__blitzJsxFragment")) injected.push("Fragment as __blitzJsxFragment");
   }
+  // @types/react exposes a UMD `React` namespace; TSX files often use
+  // `React.ReactNode` / `React.Children` without an explicit React import.
+  // Bind the namespace statically from our public type surface.
+  const reactNamespaceImport = !boundNames.has("React") && usesReactNamespace(sf);
   // ScriptC has a static global symbol table; import bare Web globals explicitly.
   const globalImports = opts.globalImports || null;
   const neededGlobals = globalImports
@@ -784,6 +850,19 @@ export function transformSource(opts) {
   const pos = statements.length > 0 ? 1 : 0;
   if (injected.length > 0) {
     statements.splice(pos, 0, importNamedSymbols(injected, jsxRuntimeImport));
+  }
+  if (reactNamespaceImport) {
+    statements.splice(pos + (injected.length > 0 ? 1 : 0), 0,
+      f.createImportDeclaration(
+        undefined,
+        f.createImportClause(false, undefined, f.createNamespaceImport(f.createIdentifier("React"))),
+        parseSimpleText("@blitzts/react"),
+        undefined,
+      ));
+  }
+  if (usesPluralRules) {
+    statements.splice(pos, 0,
+      importNamedSymbols(["BlitzPluralRules as __blitzPluralRules"], "@blitzts/dom"));
   }
   if (neededGlobals.length > 0) {
     const existingIdx = statements.findIndex((st) =>
@@ -808,7 +887,7 @@ export function transformSource(opts) {
         importNamedSymbols(neededGlobals, globalImports.module));
     }
   }
-  const result = injected.length > 0 || neededGlobals.length > 0
+  const result = injected.length > 0 || reactNamespaceImport || neededGlobals.length > 0 || usesPluralRules
     ? f.updateSourceFile(transformed, statements, transformed.endOfFileToken)
     : transformed;
   let code = api.printer.printFile(result);

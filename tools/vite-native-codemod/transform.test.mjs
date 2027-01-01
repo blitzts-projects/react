@@ -143,4 +143,47 @@ assert.equal(mapped.diagnostics.length, 0);
 assert.match(mapped.code, /import \* as __blitzStatic0 from "\.\/dep\.ts";/);
 assert.ok(!mapped.code.includes('"../src/dep.ts"'));
 
+const reactNs = transformSource({
+  fileName: path.join(src, "react-ns.tsx"),
+  emitFile: path.join(tmp, "out", "src", "react-ns.tsx"),
+  sourceText: 'import { useState } from "react";\nexport function C(): React.ReactNode { return useState(0)[0]; }\n',
+});
+assert.equal(reactNs.diagnostics.filter((d) => d.severity === "error").length, 0);
+assert.match(reactNs.code, /import \* as React from "@blitzts\/react";/);
+
+const reactBound = transformSource({
+  fileName: path.join(src, "react-bound.tsx"),
+  emitFile: path.join(tmp, "out", "src", "react-bound.tsx"),
+  sourceText: 'import * as React from "react";\nexport function C(): React.ReactNode { return React.version; }\n',
+});
+assert.equal(reactBound.diagnostics.filter((d) => d.severity === "error").length, 0);
+assert.equal((reactBound.code.match(/import \* as React from/g) || []).length, 1);
+
+const reExport = transformSource({
+  fileName: path.join(src, "reexport.ts"),
+  emitFile: path.join(tmp, "out", "src", "reexport.ts"),
+  sourceText: 'export { value, type Helper } from "@/dep";\n',
+  aliases: [{ find: "@", replacement: path.join(src) }],
+});
+assert.equal(reExport.diagnostics.length, 0);
+assert.match(reExport.code, /from "\.\/dep\.ts"/);
+assert.ok(!reExport.code.includes('"@/dep"'));
+
+const assetDefault = transformSource({
+  fileName: path.join(src, "asset.ts"),
+  sourceText: 'import bundledLogo from "../assets/openidea-logo.svg";\nexport const logo = bundledLogo;\n',
+});
+assert.equal(assetDefault.diagnostics.filter((d) => d.severity === "error").length, 0);
+assert.match(assetDefault.code, /const bundledLogo = "\.\.\/assets\/openidea-logo\.svg";/);
+assert.ok(!assetDefault.code.includes("import bundledLogo"));
+
+const plural = transformSource({
+  fileName: path.join(src, "plural.ts"),
+  sourceText: 'export const r: Intl.PluralRules = new Intl.PluralRules("en");\n',
+});
+assert.equal(plural.diagnostics.filter((d) => d.severity === "error").length, 0);
+assert.match(plural.code, /BlitzPluralRules as __blitzPluralRules/);
+assert.ok(!plural.code.includes("Intl.PluralRules"));
+assert.match(plural.code, /const r: __blitzPluralRules = new __blitzPluralRules\("en"\)/);
+
 console.log("Static Vite feature codemod tests passed");
