@@ -118,8 +118,8 @@ function collectTemplateFiles(dir, prefix = "") {
 }
 
 const REACT_DEV_DEPS = {
-  "@blitzts/react": "^19.3.11",
-  "@blitzts/react-dom": "^19.3.11",
+  "@blitzts/react": "latest",
+  "@blitzts/react-dom": "latest",
   "@types/react": "^19.3.0",
   "@types/react-dom": "^19.3.0",
   react: "^19.3.0",

@@ -643,7 +643,7 @@ function main() {
     },
     files: ["LICENSE", "README.md", "**/*.ts", "**/*.tsx"],
     sideEffects: false,
-    dependencies: { "@blitzts/dom": "^0.3.0", "@blitzts/react": "^19.3.10" },
+    dependencies: { "@blitzts/dom": "latest", "@blitzts/react": "latest" },
     repository: {
       type: "git",
       url: "https://github.com/blitzts-projects/react.git",
@@ -651,7 +651,7 @@ function main() {
     },
   };
   fs.writeFileSync(path.join(OUT, "package.json"), JSON.stringify(pkgJson, null, 2) + "\n");
-  fs.writeFileSync(path.join(OUT, "README.md"), `# ${pkgName}\n\nDeclarative SPA routing trimmed from \`react-router@8.5.5\` TypeScript sources for scriptc AOT + Blitz DOM. Ships uncompiled \`.ts\`/\`.tsx\` sources only, 0 \`any\`, 0 \`__DEV__\`.\n\n\`\`\`bash\nnpm install ${pkgName}@${args.version} @blitzts/react@^19.3.10 @blitzts/dom@^0.1.2\n\`\`\`\n`);
+  fs.writeFileSync(path.join(OUT, "README.md"), `# ${pkgName}\n\nDeclarative SPA routing trimmed from \`react-router@8.5.5\` TypeScript sources for scriptc AOT + Blitz DOM. Ships uncompiled \`.ts\`/\`.tsx\` sources only, 0 \`any\`, 0 \`__DEV__\`.\n\n\`\`\`bash\nnpm install ${pkgName}@latest @blitzts/react@latest @blitzts/dom@latest\n\`\`\`\n`);
 
   const anyRe = /:\s*any\b|<any>|as any\b|Array<any>|any\[\]/;
   for (const rel of files) {
