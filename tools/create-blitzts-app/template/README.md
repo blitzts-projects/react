@@ -43,18 +43,20 @@ npm run native:build   # 在 native:check 基础上执行 scriptc coverage + scr
 
 想完全掌控标题栏背景色、标题居左/居中/居右与圆角，用 HTML/CSS 自定义标题栏即可：**只要 CSS 中出现 `app-region: drag`（或元素带 `app-region="drag"` / `data-app-region="drag"`），`showWindow()` 会自动切换为无边框窗口**，标题栏就是一个普通 DOM 元素：
 
-```html
-<header class="titlebar">
-  <span class="title">BlitzTS</span>
-  <button onclick="windowControls('minimize')">−</button>
-  <button onclick="windowControls('maximize')">□</button>
-  <button onclick="windowControls('close')">×</button>
+```tsx
+import { windowControls } from "@blitzts/dom";
+
+<header className="titlebar" onPointerDown={() => windowControls("drag")}>
+  <span>BlitzTS</span>
+  <button onClick={() => windowControls("minimize")}>−</button>
+  <button onClick={() => windowControls("maximize")}>□</button>
+  <button onClick={() => windowControls("close")}>×</button>
 </header>
 ```
 ```css
 .titlebar { app-region: drag; background: #2563eb; color: #fff; text-align: center; }
 ```
-从 TS 侧调用 `windowControls("drag" | "minimize" | "maximize" | "close")` 可驱动拖拽与系统窗口按钮。
+拖拽区只需声明 `app-region: drag`（CSS 或 HTML 属性），窗口按钮/拖拽通过 `@blitzts/dom` 导出的 `windowControls("drag" | "minimize" | "maximize" | "close")` 驱动，无需内联 JS。
 
 ## __BUNDLER__ 语法支持
 
