@@ -84,20 +84,21 @@ function createCleanWorkspace(root, outDir) {
   };
 }
 
-function bundlerCommand(root, bundler, outDir) {
+function bundlerCommand(root, bundler, outDir, config) {
+  const configArgs = config ? ["--config", path.resolve(config)] : [];
   const viteBin = path.join(root, "node_modules", "vite", "bin", "vite.js");
   if (bundler === "vite" && fs.existsSync(viteBin)) {
-    return ["node", [viteBin, "build", "--base", "./", "--outDir", outDir]];
+    return ["node", [viteBin, "build", "--base", "./", ...configArgs, "--outDir", outDir]];
   }
   const rsbuildBin = path.join(root, "node_modules", "@rsbuild", "core", "bin", "rsbuild.js");
   if (bundler === "rsbuild" && fs.existsSync(rsbuildBin)) {
-    return ["node", [rsbuildBin, "build", "--output-dist", outDir]];
+    return ["node", [rsbuildBin, "build", ...configArgs, "--output-dist", outDir]];
   }
   return [
     "npx",
     bundler === "rsbuild"
-      ? ["rsbuild", "build", "--output-dist", outDir]
-      : ["vite", "build", "--base", "./", "--outDir", outDir],
+      ? ["rsbuild", "build", ...configArgs, "--output-dist", outDir]
+      : ["vite", "build", "--base", "./", ...configArgs, "--outDir", outDir],
   ];
 }
 
@@ -128,7 +129,7 @@ export async function runBoaBuild(opts = {}) {
   }
 
   try {
-    const [cmd, args] = bundlerCommand(workspace, bundler, outDir);
+    const [cmd, args] = bundlerCommand(workspace, bundler, outDir, opts.configFile || opts.config);
     console.log(`[boa] backend=boa bundler=${bundler} clean-deps=${clean}`);
     if (opts.dryRun) {
       console.log(`[dry-run] ${cmd} ${args.join(" ")}`);
