@@ -14,11 +14,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Use HTTPS for GitHub git dependencies
-        run: |
-          git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
-          git config --global url."https://github.com/".insteadOf "git@github.com:"
-          npm config set git "$(pwd)/scripts/git-https.sh"
       - name: Install converter dependencies
         run: npm install --no-audit --no-fund
       - name: Generate native TS npm packages and verify strictness

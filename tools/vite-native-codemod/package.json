@@ -1,6 +1,6 @@
 {
   "name": "@blitzts/vite-native-codemod",
-  "version": "0.1.19",
+  "version": "0.1.20",
   "type": "module",
   "description": "TypeScript 7.1 AST codemod: Vite / Rsbuild TSX/CSS/env sources to strict native TS for scriptc",
   "bin": {
@@ -17,11 +17,11 @@
     "node": ">=22"
   },
   "dependencies": {
-    "@blitzts/port": "git+https://github.com/blitzts-projects/port.git",
+    "@blitzts/port": "latest",
     "typescript": "^7.1.2"
   },
   "devDependencies": {
     "vite": "^8.4.6",
-    "@blitzts/port": "git+https://github.com/blitzts-projects/port.git"
+    "@blitzts/port": "latest"
   }
 }
