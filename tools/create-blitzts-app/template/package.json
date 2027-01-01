@@ -9,10 +9,13 @@
     "preview": "__PREVIEW_CMD__",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "native:check": "__CODEMOD_CLI__ --build --config __CONFIG_FILE__ --out-dir .native --dry-run __JSX_RUNTIME_FLAG__ && tsc --noEmit -p tsconfig.native.json",
-    "native:build": "__CODEMOD_CLI__ --build --config __CONFIG_FILE__ --out-dir .native --ffi __FFI_PATH__ --binary-out dist/app __JSX_RUNTIME_FLAG__"
+    "native:build": "__CODEMOD_CLI__ --build --config __CONFIG_FILE__ --out-dir .native --ffi __FFI_PATH__ --binary-out dist/app __JSX_RUNTIME_FLAG__",
+    "native:deps": "__PORT_CLI__ analyze-deps .",
+    "native:deps:apply": "__PORT_CLI__ analyze-deps . --apply"
   },
   "devDependencies": {
     "@blitzts/dom": "latest",
+    "@blitzts/port": "latest",
     "@blitzts/vite-native-codemod": "latest",
     "@types/node": "^22.15.0",
     "typescript": "^5.9.3",

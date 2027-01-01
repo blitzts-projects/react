@@ -28,6 +28,7 @@ export function parseArgs(argv) {
     bundler: "vite",
     name: "",
     codemod: "",
+    port: "",
     ffi: "",
     force: false,
     dryRun: false,
@@ -64,6 +65,7 @@ export function parseArgs(argv) {
     else if (key === "bundler") opts.bundler = value;
     else if (key === "name") opts.name = value;
     else if (key === "codemod") opts.codemod = value;
+    else if (key === "port") opts.port = value;
     else if (key === "ffi") opts.ffi = value;
     else throw new Error(`Unknown option: --${key}`);
   }
@@ -94,6 +96,16 @@ function toPosix(p) {
 
 function resolveCodemodScript(opts, targetDir) {
   const raw = opts.codemod || "node_modules/@blitzts/vite-native-codemod/cli.mjs";
+  const abs = path.resolve(process.cwd(), raw);
+  if (fs.existsSync(abs) && fs.statSync(abs).isFile()) {
+    const rel = toPosix(path.relative(targetDir, abs));
+    return rel.startsWith(".") ? rel : "./" + rel;
+  }
+  return toPosix(raw);
+}
+
+function resolvePortScript(opts, targetDir) {
+  const raw = opts.port || "node_modules/@blitzts/port/bin/port.mjs";
   const abs = path.resolve(process.cwd(), raw);
   if (fs.existsSync(abs) && fs.statSync(abs).isFile()) {
     const rel = toPosix(path.relative(targetDir, abs));
@@ -154,6 +166,10 @@ function renderFile(content, vars, rel) {
     if (!vars.__CODEMOD_CLI__.includes("node_modules/@blitzts/vite-native-codemod/cli.mjs")) {
       delete pkg.devDependencies["@blitzts/vite-native-codemod"];
     }
+    // Same for the porting toolchain when native:deps points at a local checkout.
+    if (!vars.__PORT_CLI__.includes("node_modules/@blitzts/port/bin/port.mjs")) {
+      delete pkg.devDependencies["@blitzts/port"];
+    }
     pkg.devDependencies = { ...pkg.devDependencies, ...BUNDLER_CORE_DEPS[vars.__BUNDLER_ID__] };
     if (vars.__TEMPLATE__ === "react") {
       pkg.devDependencies = {
@@ -177,6 +193,7 @@ function renderFile(content, vars, rel) {
  * @param {string} [opts.bundler] 'vite' (default) or 'rsbuild'.
  * @param {string} [opts.name] npm package name (defaults to directory basename).
  * @param {string} [opts.codemod] Path to vite-native-codemod/cli.mjs.
+ * @param {string} [opts.port] Path to @blitzts/port/bin/port.mjs used by native:deps.
  * @param {string} [opts.ffi] FFI json path used by native:build.
  * @param {boolean} [opts.force] Allow writing into a non-empty directory.
  * @param {boolean} [opts.dryRun] Print file list without writing.
@@ -192,6 +209,8 @@ export function createProject(opts) {
   const name = opts.name || toPackageName(targetDir);
   const codemodScript = resolveCodemodScript(opts, targetDir);
   const codemodCli = codemodScript.includes(" ") ? `node "${codemodScript}"` : `node ${codemodScript}`;
+  const portScript = resolvePortScript(opts, targetDir);
+  const portCli = portScript.includes(" ") ? `node "${portScript}"` : `node ${portScript}`;
   const isReact = template === "react";
   const isRsbuild = bundler === "rsbuild";
   const entryExt = isReact ? "tsx" : "ts";
@@ -209,6 +228,7 @@ export function createProject(opts) {
     __HTML_VAR_DESC__: isRsbuild ? "html.template / html.title" : "`%VITE_*%` 占位符",
     __HMR_API__: isRsbuild ? "import.meta.webpackHot" : "import.meta.hot",
     __CODEMOD_CLI__: codemodCli,
+    __PORT_CLI__: portCli,
     __FFI_PATH__: opts.ffi || "node_modules/@blitzts/dom/ffi.json",
     __JSX_RUNTIME_FLAG__: isReact ? "--jsx-runtime-import @blitzts/react" : "",
     __VITE_JSX__: isReact ? "react-jsx" : "preserve",
@@ -280,6 +300,7 @@ export function createProject(opts) {
     if (!opts.install) console.log("  npm install");
     console.log(`  npm run dev          # browser ${vars.__BUNDLER__} development`);
     console.log("  npm run native:check # zero-JS native TS generation + strict typecheck");
+    console.log("  npm run native:deps  # one-shot dependency analysis (--apply replaces node_modules JS with TS)");
   }
   return { targetDir, name, template, bundler, files };
 }
@@ -292,6 +313,7 @@ Options:
   --template react|vanilla    Starter template (default: react)
   --name <pkg>                npm package name (default: directory basename)
   --codemod <path>            Path to vite-native-codemod/cli.mjs
+  --port <path>               Path to @blitzts/port/bin/port.mjs (native:deps script)
   --ffi <path>                FFI json for native:build (default: node_modules/@blitzts/dom/ffi.json; platform library resolved automatically)
   --force                     Add files into a non-empty directory
   --install                   Run npm install after scaffolding

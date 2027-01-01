@@ -26,6 +26,8 @@ npm run dev            # __BUNDLER__ 浏览器开发
 npm run typecheck      # 浏览器侧 TS 严格校验
 npm run native:check   # 生成 .native/*.ts(x) + APP_CSS / APP_HTML，严格校验，零 JS
 npm run native:build   # 在 native:check 基础上执行 scriptc coverage + scriptc build
+npm run native:deps    # 依赖包体检：分析每个依赖能否被 ScriptC 直接编译（dry-run，写 deps-report.json）
+npm run native:deps:apply  # 一次性就地替换：备份原包、node_modules 里的 JS 换成同构 TS + scriptc.source 标记
 ```
 
 `native:build` 默认读取 `__FFI_PATH__`（207 个 C ABI bindings，ABI v2）。`@blitzts/dom` 以 `optionalDependencies` 声明四个平台原生库（Linux x64 / macOS arm64+x64 / Windows x64），npm 按当前平台只安装匹配的一个；codemod 自动把其绝对路径写入 `.native/ffi.json` 供 `scriptc` 链接，无需手工配置或本地编译 Rust。

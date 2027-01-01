@@ -16,7 +16,6 @@ import {
   loadNativeConfig, extractHtmlEntry, findHtmlTemplate, prepareHtmlTemplate, RSBUILD_DEFAULT_HTML,
 } from "./config.mjs";
 import { resolveFfiFile } from "./ffi.mjs";
-import { portDependencies } from "@blitzts/port/dependency-port";
 
 const JSX_D_TS = `/**
  * Minimal JSX type surface for scriptc's classic JSX lowering.
@@ -335,30 +334,6 @@ export async function runNativeBuild(opts = {}) {
   console.log(`Output: ${outDir} (zero JS emitted)`);
   if (errors.length > 0) {
     throw new Error(`Native build aborted: ${errors.length} error diagnostic(s)`);
-  }
-
-  // Dependency-port pipeline: analyze every referenced package, determine its
-  // build recipe, emit an isomorphic `.ts` tree in the published layout, and
-  // add `"scriptc": { "source": true }` to its package.json.
-  if (opts.upstreamSources !== false) {
-    const report = portDependencies({
-      nativeDir: outDir,
-      realRoot: path.join(sourceRoot, "node_modules"),
-      srcDir: outDir,
-      cacheDir: opts.upstreamCache ? path.resolve(opts.upstreamCache) : path.join(outDir, ".upstream-cache"),
-      sourceOverrides: opts.sourceOverrides,
-      deep: Boolean(opts.portDepsDeep),
-      maxPackages: opts.portDepsMax || 60,
-      minJsLines: opts.portDepsMinJsLines || 0,
-      only: opts.portDepsOnly,
-    });
-    console.log(
-      `Dependency port: ${report.analyzed.length} analyzed, ${report.ported.length} rebuilt as TS source packages, `
-      + `${report.linked.length} linked`,
-    );
-    if (report.ported.length > 0) {
-      console.log(`  ${report.ported.map((r) => `${r.pkg}@${r.version}[${r.buildKind}]`).join(", ")}`);
-    }
   }
 
   const scriptc = opts.scriptc || "scriptc";
