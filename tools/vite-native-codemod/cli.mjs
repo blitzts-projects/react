@@ -131,6 +131,10 @@ function parseBuildArgs(argv) {
     upstreamSources: undefined,
     upstreamCache: "",
     sourceOverrides: {},
+    portDepsDeep: false,
+    portDepsMax: 60,
+    portDepsMinJsLines: 0,
+    portDepsOnly: [],
     defines: {},
   };
   const flags = {
@@ -140,6 +144,7 @@ function parseBuildArgs(argv) {
     "no-init": "noInit",
     "no-globals": "noGlobals",
     "no-upstream-sources": "noUpstreamSources",
+    "port-deps-deep": "portDepsDeep",
   };
   for (let i = 2; i < argv.length; i++) {
     const raw = argv[i];
@@ -171,6 +176,9 @@ function parseBuildArgs(argv) {
     else if (key === "binary-out") args.binaryOut = value;
     else if (key === "scriptc") args.scriptc = value;
     else if (key === "upstream-cache") args.upstreamCache = value;
+    else if (key === "port-deps-only") args.portDepsOnly = value.split(",").map((x) => x.trim()).filter(Boolean);
+    else if (key === "port-deps-max") args.portDepsMax = Number(value);
+    else if (key === "port-deps-min-js-lines") args.portDepsMinJsLines = Number(value);
     else if (key === "source") {
       const eq = value.indexOf("=");
       if (eq < 0) throw new Error(`Invalid --source '${value}', expected <pkg>=<git-url>`);

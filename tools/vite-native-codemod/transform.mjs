@@ -5,4 +5,5 @@
 export {
   transformSource,
   DEFAULT_GLOBAL_IMPORTS,
+  DIAGNOSTIC_CODES,
 } from "@blitzts/port/transform";
