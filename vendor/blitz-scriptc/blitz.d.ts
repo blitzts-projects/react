@@ -3,7 +3,7 @@
 
 type blitz_event_callback = (arg0: number, arg1: number, arg2: number, arg3: string, arg4: number, arg5: number, arg6: number, arg7: number) => void;
 
-type blitz_listener_callback = (arg0: number, arg1: number, arg2: string, arg3: number, arg4: number, arg5: number, arg6: number) => void;
+type blitz_listener_callback = (arg0: number, arg1: number, arg2: number, arg3: string, arg4: number, arg5: number, arg6: number, arg7: number, arg8: number, arg9: number, arg10: number, arg11: number) => number;
 
 type blitz_log_callback = (arg0: string) => void;
 
@@ -11,7 +11,13 @@ type blitz_redraw_callback = (arg0: number) => void;
 
 type blitz_animation_frame_callback = (arg0: number, arg1: number) => void;
 
-/** Return the C ABI version (1). */
+type blitz_resource_callback = (arg0: string, arg1: number) => void;
+
+type blitz_layout_callback = (arg0: number, arg1: number) => void;
+
+type blitz_network_request_callback = (arg0: number, arg1: number, arg2: string, arg3: string, arg4: string, arg5: Uint8Array) => void;
+
+/** Return the C ABI version (2). */
 declare function blitzAbiVersion(): number;
 /** Create an engine bound to the calling thread; returns an engine handle. */
 declare function blitzEngineCreate(): number;
@@ -25,6 +31,18 @@ declare function blitzSetLogCallback(a: number, callback: blitz_log_callback): v
 declare function blitzSetRedrawCallback(a: number, callback: blitz_redraw_callback): void;
 /** Register the retained animation-frame callback. */
 declare function blitzSetAnimationFrameCallback(a: number, callback: blitz_animation_frame_callback): void;
+/** Register the retained resource-request callback for `engine`. */
+declare function blitzSetResourceCallback(a: number, callback: blitz_resource_callback): void;
+/** Register the retained layout-changed callback for `engine`. */
+declare function blitzSetLayoutCallback(a: number, callback: blitz_layout_callback): void;
+/** Set the layout notification reason mask for `doc` (0 disables). */
+declare function blitzDocumentWatchLayout(a: number, b: number): void;
+/** Deliver bytes for a pending resource request. */
+declare function blitzDocumentProvideResource(a: number, b: number, c: Uint8Array): void;
+/** Report a failed resource request. */
+declare function blitzDocumentFailResource(a: number, b: number, c: string): void;
+/** Request a URL through the engine's resource provider. */
+declare function blitzDocumentFetchResource(a: number, b: string): number;
 /** Return monotonic milliseconds since the clock origin. */
 declare function blitzNow(): number;
 /** Parse HTML into a document owned by `engine`. */
@@ -65,6 +83,28 @@ declare function blitzDocumentDispatchKeyDown(a: number, b: number, c: number): 
 declare function blitzDocumentDispatchKeyUp(a: number, b: number, c: number): void;
 /** Dispatch a pointer UI event (kind: 1=down, 2=up, 3=move; x, y, button, modifiers). */
 declare function blitzDocumentDispatchPointer(a: number, b: number, c: number, d: number, e: number, f: number): void;
+/** Dispatch a wheel UI event (x, y, delta_x, delta_y, modifiers). */
+declare function blitzDocumentDispatchWheel(a: number, b: number, c: number, d: number, e: number, f: number): void;
+/** Commit text to the focused form control (IME input). */
+declare function blitzDocumentDispatchTextInput(a: number, b: string): void;
+/** Return the currently focused node handle, or 0. */
+declare function blitzDocumentGetActiveElement(a: number): number;
+/** Focus `node` in `doc`; returns true when the focus changed. */
+declare function blitzDocumentSetFocus(a: number, b: number): boolean;
+/** Blur the currently focused element. */
+declare function blitzDocumentBlur(a: number): void;
+/** Move focus to the next focusable node (reverse=1 moves backwards). */
+declare function blitzDocumentFocusNext(a: number, b: number): number;
+/** Hit-test viewport-relative CSS coordinates; returns the element handle or 0. */
+declare function blitzDocumentElementFromPoint(a: number, b: number, c: number): number;
+/** Write a form control's value into `out`. */
+declare function blitzNodeGetValue(a: number, b: Uint8Array): number;
+/** Set a form control's value. */
+declare function blitzNodeSetValue(a: number, b: string): void;
+/** Return whether a checkbox or radio input is checked. */
+declare function blitzNodeGetChecked(a: number): boolean;
+/** Set a checkbox or radio input's checkedness. */
+declare function blitzNodeSetChecked(a: number, b: boolean): void;
 /** Write the document URL into `out`. */
 declare function blitzDocumentUrl(a: number, b: Uint8Array): number;
 /** Set the viewport scroll offset in CSS pixels. */
@@ -77,6 +117,24 @@ declare function blitzWindowRequestAnimationFrame(a: number): number;
 declare function blitzWindowCancelAnimationFrame(a: number, b: number): void;
 /** Dispatch due animation-frame callbacks; returns the count delivered. */
 declare function blitzWindowRunAnimationFrame(a: number, b: number): number;
+/** Open an OS window titled `title` with `width` x `height` client area. */
+declare function blitzWindowOpen(a: string, b: number, c: number): number;
+/** Update the OS window title (mirrors `document.title`). */
+declare function blitzWindowSetTitle(a: number, b: string): number;
+/** Update the OS window icon from PNG or ICO bytes (mirrors the HTML link rel=icon). */
+declare function blitzWindowSetIcon(a: number, b: Uint8Array): number;
+/** Set the OS window caption color (0xRRGGBB) and theme (-1 auto, 0 light, 1 dark), mirroring meta theme-color and color-scheme. */
+declare function blitzWindowSetTheme(a: number, b: number, c: number): number;
+/** Set OS window frame flags (bit 0 custom titlebar, bit 1 rounded corners). */
+declare function blitzWindowSetFrame(a: number, b: number): number;
+/** Perform an OS window action (0 close, 1 minimize, 2 toggle maximize, 3 drag). */
+declare function blitzWindowAction(a: number, b: number): number;
+/** Render `doc` and present the RGBA8 frame into the OS window. */
+declare function blitzWindowPresent(a: number, b: number): number;
+/** Drain OS window events into the attached document; returns 1 if open, 0 if closed. */
+declare function blitzWindowPoll(a: number): number;
+/** Close the OS window and release its GUI thread. */
+declare function blitzWindowClose(a: number): void;
 /** Write the node's tag name into `out`. */
 declare function blitzNodeTag(a: number, b: Uint8Array): number;
 /** Write the node's `id` attribute into `out`. */
@@ -129,6 +187,8 @@ declare function blitzNodeClone(a: number): number;
 declare function blitzNodeBounds(a: number, b: Uint8Array): boolean;
 /** Write layout metrics [x, y, width, height, client_width, client_height, scroll_width, scroll_height, scroll_left, scroll_top, offset_left, offset_top] as 12 f64 into `out`. */
 declare function blitzNodeLayoutMetrics(a: number, b: Uint8Array): boolean;
+/** Enable or disable Blitz's native resize observation for `node`. */
+declare function blitzNodeObserveResize(a: number, b: boolean): void;
 /** Scroll an element to an absolute offset in CSS pixels. */
 declare function blitzNodeScrollTo(a: number, b: number, c: number): void;
 /** Scroll the viewport so an element is visible (block/inline: 0=start, 1=center, 2=end, 3=nearest). */
@@ -141,6 +201,10 @@ declare function blitzNodeIsText(a: number): boolean;
 declare function blitzNodeAddEventListener(a: number, b: string, callback: blitz_listener_callback): void;
 /** Remove the retained DOM event listener registered on `node` for `event`. */
 declare function blitzNodeRemoveEventListener(a: number, b: string): void;
+/** Register a retained DOM event listener with capture flag (0=bubble, 1=capture). */
+declare function blitzNodeAddEventListenerEx(a: number, b: string, callback: blitz_listener_callback, c: number): void;
+/** Remove retained DOM event listeners on `node` for `event` in the given phase (0=bubble, 1=capture). */
+declare function blitzNodeRemoveEventListenerEx(a: number, b: string, c: number): void;
 /** Create a Canvas 2D surface. */
 declare function blitzCanvasCreate(a: number, b: number): number;
 /** Destroy a Canvas 2D surface. */
@@ -327,3 +391,31 @@ declare function blitzCanvasClipPath(a: number, b: number, c: number): void;
 declare function blitzCanvasIsPointInPath2D(a: number, b: number, c: number, d: number, e: number): boolean;
 /** Test whether (x, y) is inside the stroked outline of a Path2D. */
 declare function blitzCanvasIsPointInStroke2D(a: number, b: number, c: number, d: number): boolean;
+/** Override file dialog results with a JSON array of paths (empty string restores the native dialog). */
+declare function blitzSetFileDialogResult(a: string): void;
+/** Register in-memory bytes for a virtual selected file path. */
+declare function blitzRegisterVirtualFile(a: string, b: Uint8Array): void;
+/** Open the native file picker for a file input node; returns the number of chosen files. */
+declare function blitzNodeOpenFileDialog(a: number, b: number, c: string): number;
+/** Return the number of files selected on a file input node. */
+declare function blitzNodeGetFileCount(a: number): number;
+/** Write the UTF-8 path of selected file `b` into `c`; returns byte count or negative error. */
+declare function blitzNodeGetFilePath(a: number, b: number, c: Uint8Array): number;
+/** Write metadata (size f64, last-modified ms f64) of selected file `b` into `c`. */
+declare function blitzNodeGetFileMeta(a: number, b: number, c: Uint8Array): boolean;
+/** Read the bytes of selected file `b` into `c`; returns byte count or negative error. */
+declare function blitzNodeReadFile(a: number, b: number, c: Uint8Array): number;
+/** Clear the selected files on a file input node. */
+declare function blitzNodeClearFiles(a: number): void;
+/** Submit a form (including selected file entries) via the async HTTP bridge. */
+declare function blitzDocumentSubmitForm(a: number, b: number, c: number): number;
+/** Serialize a form as JSON without sending the request. */
+declare function blitzDocumentSerializeForm(a: number, b: number, c: number, d: Uint8Array): number;
+/** Reset a form's controls and file inputs. */
+declare function blitzDocumentResetForm(a: number, b: number): void;
+/** Export a form's data set as JSON entries (file bytes hex-encoded). */
+declare function blitzDocumentFormEntries(a: number, b: number, c: number, d: Uint8Array): number;
+/** Dispatch a named cancelable/bubbling event on a node through the DOM event queue. */
+declare function blitzDocumentDispatchEvent(a: number, b: number, c: string, d: number): void;
+/** Register the retained async network-request callback for `engine` (enabled 0 clears it). */
+declare function blitzSetNetworkCallback(a: number, callback: blitz_network_request_callback, b: number): void;

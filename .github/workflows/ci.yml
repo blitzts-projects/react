@@ -70,6 +70,10 @@ jobs:
         env:
           CORE_DIR: ${{ github.workspace }}/core
         run: bash scripts/verify-local-dom.sh
+      - name: Verify vendored Blitz DOM layer matches core ABI
+        env:
+          CORE_DIR: ${{ github.workspace }}/core
+        run: bash scripts/verify-vendor-dom.sh
       - name: Generate @blitzts/react-router native TS package and verify strictness
         run: |
           node tools/publish/react-router-cli.mjs

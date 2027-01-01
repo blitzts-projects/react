@@ -142,8 +142,10 @@ function parseBuildArgs(argv) {
     if (!raw.startsWith("--")) throw new Error(`Unexpected argument: ${raw}`);
     const key = raw.slice(2);
     if (key === "build") continue;
-    if (flags[key]) args[flags[key]] = true;
-    continue;
+    if (flags[key]) {
+      args[flags[key]] = true;
+      continue;
+    }
     if (i + 1 >= argv.length) throw new Error(`Missing value for --${key}`);
     const value = argv[++i];
     if (key === "config") args.configFile = value;

@@ -15,7 +15,7 @@
   },
   "devDependencies": {
     "@blitzts/dom": "latest",
-    "@blitzts/port": "latest",
+    "@blitzts/port": "github:blitzts-projects/port",
     "@blitzts/vite-native-codemod": "latest",
     "@types/node": "^22.15.0",
     "typescript": "^5.9.3",

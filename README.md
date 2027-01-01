@@ -17,7 +17,7 @@
 | `generated/` | 工具输出：513 个 `.ts` 文件，0 转换失败，类型完整恢复，0 `any`，0 `__DEV__` |
 | `src/` | 在 `generated/` 基础上应用 scriptc 静态修补：官方 bundler fork 别名解析、2 处循环导入打破 |
 | `runtime/` | 可直接 scriptc 编译运行的严格 TS `react` + `react-dom` 封装，直接调用 Blitz DOM |
-| `vendor/blitz-scriptc/` | Blitz DOM 宿主层（`dom.ts`、`canvas2d.ts`、`blitz.d.ts`、`ffi.json`） |
+| `vendor/blitz-scriptc/` | Blitz DOM 宿主层，与 `core/blitz-capi/examples/scriptc-app/` 同步；用 `scripts/verify-vendor-dom.sh` 校验 ABI 一致性 |
 | `examples/counter.ts` | 端到端示例：JSX 等价写法、Hooks、事件、状态更新、PNG 渲染 |
 
 ## Flow → TS 转换工具
