@@ -62,19 +62,14 @@ jobs:
             examples/vite-native/.native/app.css.ts \
             examples/vite-native/.native/index.html.ts \
             tools/vite-native-codemod/fixtures/native-stubs.d.ts
-      - name: Verify create-blitzts-app starter templates (vite + rsbuild, zero JS)
-        run: |
-          for bundler in vite rsbuild; do
-            for template in react vanilla; do
-              dir="/tmp/blitzts-starter-${bundler}-${template}"
-              node tools/create-blitzts-app/cli.mjs "$dir" \
-                --bundler "$bundler" --template "$template" \
-                --codemod tools/vite-native-codemod/cli.mjs
-              (cd "$dir" && npm install --allow-remote=all --no-audit --no-fund \
-                && npm run typecheck && npm run native:check)
-              test -z "$(find "$dir/.native" \( -name '*.js' -o -name '*.mjs' \))"
-            done
-          done
+      - uses: actions/checkout@v4
+        with:
+          repository: blitzts-projects/core
+          path: core
+      - name: Verify starter templates against locally linked @blitzts/dom (zero JS)
+        env:
+          CORE_DIR: ${{ github.workspace }}/core
+        run: bash scripts/verify-local-dom.sh
       - name: Generate @blitzts/react-router native TS package and verify strictness
         run: |
           node tools/publish/react-router-cli.mjs
