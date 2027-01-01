@@ -45,14 +45,12 @@ declare global {
 
   var Event: { new (type: string, init?: unknown): Event };
   var CustomEvent: { new <T = unknown>(type: string, init?: unknown): CustomEvent<T> };
-  var AbortSignal: {
-    new (): AbortSignal;
-    abort(reason?: unknown): AbortSignal;
-    timeout(ms: number): AbortSignal;
-  };
-  // `FormData` is a Node global (SC2020) that ScriptC native code cannot
-  // construct or access. Import `FormData` from `@blitzts/dom` instead; the
-  // codemod rewrites bare `FormData` references automatically.
+  // `AbortController`, `AbortSignal` and `FormData` are imported from
+  // `@blitzts/dom` so their types and runtime behaviour stay consistent with
+  // `fetch({ signal })` and `addEventListener({ signal })`. ScriptC's host
+  // AbortSignal also loses its `aborted` getter through structural interface
+  // fields, and host FormData is a Node global (SC2020). The codemod rewrites
+  // bare references to these names automatically.
   var console: {
     log(...args: unknown[]): void;
     error(...args: unknown[]): void;
