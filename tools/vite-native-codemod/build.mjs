@@ -11,7 +11,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { transformSource, DIAGNOSTIC_CODES } from "./transform.mjs";
+import { transformSource, DIAGNOSTIC_CODES, DEFAULT_GLOBAL_IMPORTS } from "./transform.mjs";
 import {
   loadNativeConfig, extractHtmlEntry, findHtmlTemplate, prepareHtmlTemplate, RSBUILD_DEFAULT_HTML,
 } from "./config.mjs";
@@ -239,6 +239,7 @@ export async function runNativeBuild(opts = {}) {
       defines: config.defines,
       aliases: config.aliases,
       jsxRuntimeImport: opts.jsxRuntimeImport,
+      globalImports: opts.noGlobalImports ? null : DEFAULT_GLOBAL_IMPORTS,
       cssOut: outDir,
       cssChunks,
       generatedFiles,

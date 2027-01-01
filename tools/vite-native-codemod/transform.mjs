@@ -115,6 +115,119 @@ function importNamedSymbols(names, moduleSpecifier) {
 }
 
 /**
+ * Collect bare Web-global identifiers that ScriptC cannot resolve from its
+ * static global table. Skips declaration names, property keys, and JSX tags so
+ * only genuine value references are imported.
+ */
+export const DEFAULT_GLOBAL_IMPORTS = {
+  module: "@blitzts/dom",
+  symbols: [
+    "CSS", "DOMParser", "DOMRect", "Image", "IntersectionObserver",
+    "MouseEvent", "MutationObserver", "NodeFilter", "Range", "ResizeObserver",
+    "Selection", "WheelEvent", "KeyboardEvent", "FocusEvent", "PointerEvent",
+    "ClipboardEvent", "StorageEvent", "ErrorEvent", "CompositionEvent", "DragEvent",
+    "cancelAnimationFrame", "getComputedStyle", "matchMedia", "requestAnimationFrame",
+  ],
+};
+
+function bindingName(name, scope) {
+  if (!name) return;
+  if (is.isIdentifier(name)) scope.add(name.text);
+  else if (is.isObjectBindingPattern(name) || is.isArrayBindingPattern(name)) {
+    for (const el of name.elements) {
+      if (is.isBindingElement(el)) bindingName(el.name, scope);
+    }
+  }
+}
+
+function collectScopeBindings(node, scope, varPass) {
+  const statements = is.isBlock(node) || is.isSourceFile(node)
+    ? node.statements
+    : is.isSwitchStatement(node)
+      ? node.caseBlock.clauses.flatMap((c) => c.statements)
+      : is.isCatchClause(node)
+        ? node.block.statements
+        : is.isForStatement(node) || is.isForInStatement(node) || is.isForOfStatement(node)
+          ? (node.initializer && is.isVariableDeclarationList(node.initializer)
+              ? [node.initializer] : [])
+          : [];
+  for (const stmt of statements) {
+    if (is.isVariableStatement(stmt)) {
+      const isVar = (stmt.declarationList.flags & NodeFlags.BlockScoped) === 0;
+      if (isVar === varPass) {
+        for (const decl of stmt.declarationList.declarations) bindingName(decl.name, scope);
+      }
+    } else if (varPass && is.isFunctionDeclaration(stmt) && stmt.name) {
+      scope.add(stmt.name.text);
+    } else if (!varPass && stmt.name && is.isIdentifier(stmt.name)) {
+      scope.add(stmt.name.text);
+    }
+  }
+}
+
+const FUNCTION_LIKE = (node) =>
+  is.isFunctionDeclaration(node) || is.isFunctionExpression(node) || is.isArrowFunction(node)
+  || is.isMethodDeclaration(node) || is.isConstructorDeclaration(node)
+  || is.isGetAccessorDeclaration(node) || is.isSetAccessorDeclaration(node);
+
+const BLOCK_LIKE = (node) =>
+  is.isBlock(node) || is.isForStatement(node) || is.isForInStatement(node)
+  || is.isForOfStatement(node) || is.isSwitchStatement(node) || is.isCatchClause(node);
+
+function collectBareGlobals(sf, symbolSet, boundNames) {
+  const needed = new Set();
+  const scopes = [new Set(boundNames)];
+  const isShadowed = (name) => scopes.some((s) => s.has(name));
+
+  function scan(node, varPass = false) {
+    if (node === undefined || node === null) return;
+    if (FUNCTION_LIKE(node)) {
+      const scope = new Set();
+      for (const p of node.parameters ?? []) bindingName(p.name, scope);
+      if (node.name && is.isIdentifier(node.name)) scope.add(node.name.text);
+      scopes.push(scope);
+      node.forEachChild?.((child) => scan(child, true));
+      scopes.pop();
+      return;
+    }
+    if (BLOCK_LIKE(node)) {
+      const scope = new Set();
+      collectScopeBindings(node, scope, varPass);
+      scopes.push(scope);
+      node.forEachChild?.((child) => scan(child, false));
+      scopes.pop();
+      return;
+    }
+    if (is.isIdentifier(node)) {
+      if (symbolSet.has(node.text) && !isShadowed(node.text)) needed.add(node.text);
+      return;
+    }
+    // JSX tag names are component identifiers, not the DOM constructors.
+    if (is.isJsxOpeningElement(node) || is.isJsxSelfClosingElement(node) || is.isJsxClosingElement(node)) {
+      if (node.typeArguments) scan(node.typeArguments);
+      if (node.attributes) scan(node.attributes);
+      return;
+    }
+    if (is.isPropertyAccessExpression(node)) {
+      scan(node.expression);
+      return;
+    }
+    if (is.isQualifiedName(node)) {
+      scan(node.left);
+      return;
+    }
+    const name = node.name;
+    const hasName = name !== undefined && name !== null;
+    node.forEachChild?.((child) => {
+      if (hasName && (child === name || (child.pos === name.pos && child.end === name.end))) return;
+      scan(child, varPass);
+    });
+  }
+  scan(sf);
+  return [...needed].sort();
+}
+
+/**
  * Rewrite one TS/TSX source file, leaving JSX nodes intact.
  *
  * @param {object} opts
@@ -145,6 +258,7 @@ export function transformSource(opts) {
   const diagnostics = [];
   const cssModuleBindings = new Set();
   const existingImports = new Set();
+  const boundNames = new Set();
   const dependencies = new Set();
   let droppedCssCount = 0;
   let hasJsx = false;
@@ -209,11 +323,29 @@ export function transformSource(opts) {
 
   function topLevel(node) {
     if (is.isImportDeclaration(node)) {
+      if (node.importClause?.name?.text) {
+        existingImports.add(node.importClause.name.text);
+        boundNames.add(node.importClause.name.text);
+      }
       const bindings = node.importClause?.namedBindings;
       if (bindings !== undefined && is.isNamedImports(bindings)) {
         for (const el of bindings.elements) {
-          if (el.name?.text) existingImports.add(el.name.text);
+          if (el.name?.text) {
+            existingImports.add(el.name.text);
+            boundNames.add(el.name.text);
+          }
         }
+      } else if (bindings !== undefined && is.isNamespaceImport(bindings) && bindings.name?.text) {
+        existingImports.add(bindings.name.text);
+        boundNames.add(bindings.name.text);
+      }
+    }
+    // Top-level value/type declarations shadow bare Web globals.
+    const declName = node.name;
+    if (declName && is.isIdentifier(declName)) boundNames.add(declName.text);
+    if (is.isVariableStatement(node)) {
+      for (const decl of node.declarationList.declarations) {
+        if (decl.name && is.isIdentifier(decl.name)) boundNames.add(decl.name.text);
       }
     }
     if (is.isImportDeclaration(node) && is.isStringLiteral(node.moduleSpecifier)) {
@@ -329,14 +461,42 @@ export function transformSource(opts) {
     if (!existingImports.has("createElement")) injected.push("createElement");
     if (usesFragment && !existingImports.has("Fragment")) injected.push("Fragment");
   }
+  // ScriptC has a static global symbol table; import bare Web globals explicitly.
+  const globalImports = opts.globalImports || null;
+  const neededGlobals = globalImports
+    ? collectBareGlobals(sf, new Set(globalImports.symbols), boundNames)
+    : [];
   // Insert after the first statement so leading triple-slash directives stay
   // at the top of the emitted file (TS attaches them to the first statement).
   const statements = [...transformed.statements];
+  const pos = statements.length > 0 ? 1 : 0;
   if (injected.length > 0) {
-    const pos = statements.length > 0 ? 1 : 0;
     statements.splice(pos, 0, importNamedSymbols(injected, jsxRuntimeImport));
   }
-  const result = injected.length > 0
+  if (neededGlobals.length > 0) {
+    const existingIdx = statements.findIndex((st) =>
+      is.isImportDeclaration(st) && is.isStringLiteral(st.moduleSpecifier)
+      && st.moduleSpecifier.text === globalImports.module
+      && st.importClause?.namedBindings && is.isNamedImports(st.importClause.namedBindings));
+    if (existingIdx >= 0) {
+      const st = statements[existingIdx];
+      const clause = st.importClause;
+      const oldNames = clause.namedBindings.elements.map((el) => el.name?.text).filter(Boolean);
+      const merged = [...new Set([...oldNames, ...neededGlobals])].sort();
+      const elements = merged.map((name) => f.createImportSpecifier(false, undefined, f.createIdentifier(name)));
+      statements[existingIdx] = f.updateImportDeclaration(
+        st,
+        st.modifiers,
+        f.updateImportClause(clause, clause.name, f.createNamedImports(elements)),
+        st.moduleSpecifier,
+        st.attributes,
+      );
+    } else {
+      statements.splice(pos + (injected.length > 0 ? 1 : 0), 0,
+        importNamedSymbols(neededGlobals, globalImports.module));
+    }
+  }
+  const result = injected.length > 0 || neededGlobals.length > 0
     ? f.updateSourceFile(transformed, statements, transformed.endOfFileToken)
     : transformed;
   const code = api.printer.printFile(result);
