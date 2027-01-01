@@ -151,6 +151,40 @@
       "returns": "void"
     },
     {
+      "name": "blitzSetLayoutCallback",
+      "symbol": "blitz_set_layout_callback",
+      "params": [
+        "u32",
+        {
+          "callback": {
+            "id": "layout",
+            "lifetime": "retained",
+            "params": [
+              "u32",
+              "u32",
+              {
+                "context": "layout"
+              }
+            ],
+            "returns": "void"
+          }
+        },
+        {
+          "context": "layout"
+        }
+      ],
+      "returns": "void"
+    },
+    {
+      "name": "blitzDocumentWatchLayout",
+      "symbol": "blitz_document_watch_layout",
+      "params": [
+        "u32",
+        "u32"
+      ],
+      "returns": "void"
+    },
+    {
       "name": "blitzDocumentProvideResource",
       "symbol": "blitz_document_provide_resource",
       "params": [
@@ -774,6 +808,15 @@
         "mutable-bytes"
       ],
       "returns": "bool"
+    },
+    {
+      "name": "blitzNodeObserveResize",
+      "symbol": "blitz_node_observe_resize",
+      "params": [
+        "u32",
+        "bool"
+      ],
+      "returns": "void"
     },
     {
       "name": "blitzNodeScrollTo",
