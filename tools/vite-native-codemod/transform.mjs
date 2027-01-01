@@ -220,7 +220,12 @@ function constantStatement(name, value) {
 }
 
 function importNamedSymbols(names, moduleSpecifier) {
-  const elements = names.map((name) => f.createImportSpecifier(false, undefined, f.createIdentifier(name)));
+  const elements = names.map((name) => {
+    const i = name.indexOf(" as ");
+    return i < 0
+      ? f.createImportSpecifier(false, undefined, f.createIdentifier(name))
+      : f.createImportSpecifier(false, f.createIdentifier(name.slice(0, i)), f.createIdentifier(name.slice(i + 4)));
+  });
   return f.createImportDeclaration(
     undefined,
     f.createImportClause(undefined, undefined, f.createNamedImports(elements)),
@@ -525,20 +530,21 @@ export function transformSource(opts) {
 
   function topLevel(node) {
     if (is.isImportDeclaration(node)) {
+      const typeOnly = Boolean(node.importClause?.isTypeOnly);
       if (node.importClause?.name?.text) {
-        existingImports.add(node.importClause.name.text);
+        if (!typeOnly) existingImports.add(node.importClause.name.text);
         boundNames.add(node.importClause.name.text);
       }
       const bindings = node.importClause?.namedBindings;
       if (bindings !== undefined && is.isNamedImports(bindings)) {
         for (const el of bindings.elements) {
           if (el.name?.text) {
-            existingImports.add(el.name.text);
+            if (!typeOnly && !el.isTypeOnly) existingImports.add(el.name.text);
             boundNames.add(el.name.text);
           }
         }
       } else if (bindings !== undefined && is.isNamespaceImport(bindings) && bindings.name?.text) {
-        existingImports.add(bindings.name.text);
+        if (!typeOnly) existingImports.add(bindings.name.text);
         boundNames.add(bindings.name.text);
       }
     }
@@ -694,7 +700,7 @@ export function transformSource(opts) {
   const injected = [];
   if (hasJsx && jsxRuntimeImport) {
     if (!existingImports.has("createElement")) injected.push("createElement");
-    if (usesFragment && !existingImports.has("Fragment")) injected.push("Fragment");
+    if (usesFragment && !existingImports.has("__blitzJsxFragment")) injected.push("Fragment as __blitzJsxFragment");
   }
   // ScriptC has a static global symbol table; import bare Web globals explicitly.
   const globalImports = opts.globalImports || null;

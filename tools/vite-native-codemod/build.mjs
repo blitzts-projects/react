@@ -37,7 +37,7 @@ const NATIVE_TSCONFIG = {
     moduleResolution: "bundler",
     jsx: "react",
     jsxFactory: "createElement",
-    jsxFragmentFactory: "Fragment",
+    jsxFragmentFactory: "__blitzJsxFragment",
     strict: true,
     noImplicitAny: true,
     strictNullChecks: true,

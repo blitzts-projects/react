@@ -52,6 +52,12 @@ const storage = run("storage.ts",
   + 'console.log(window.localStorage.getItem("k"), sessionStorage.length);\n');
 assert.match(storage, /import \{ localStorage, sessionStorage \} from "@blitzts\/dom";/);
 
+const frag = run("frag.tsx",
+  'import type { Fragment } from "./ipc";\n'
+  + 'export const V = () => <><span>{null as unknown as Fragment}</span></>;\n',
+  { jsxRuntimeImport: "@blitzts/react" });
+assert.match(frag, /import \{ createElement, Fragment as __blitzJsxFragment \} from "@blitzts\/react";/);
+
 console.log("Web-global codemod tests passed");
 
 // Static expansion of Vite dynamic import / import.meta.glob / CSS module dynamic keys.
