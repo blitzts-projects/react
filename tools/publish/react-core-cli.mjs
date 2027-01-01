@@ -495,6 +495,44 @@ function rewriteForStaticLayout(code, rel) {
     code = code.replaceAll("(internals as Record<string | symbol, unknown>).getLaneLabelMap =", "internals.getLaneLabelMap =");
     code = code.replaceAll("(internals as Record<string | symbol, unknown>).injectProfilingHooks =", "internals.injectProfilingHooks =");
   }
+  if (rel === "react-reconciler/src/ReactFiberCallUserSpace.ts") {
+    // Production builds never call these DEV wrappers, but scriptc rejects
+    // `null as unknown as <fn>` during module initialization (SC2018/runtime
+    // TypeError) and variadic-to-fixed function casts (SC1090). Give each stub
+    // a same-signature no-op body instead.
+    const stubs = {
+      callComponentInDEV:
+        "<Props, Arg, R>(Component: (p: Props, arg: Arg) => R, props: Props, secondArg: Arg): R => Component(props, secondArg)",
+      callRenderInDEV:
+        "<R>(instance: ClassInstance<R>): ((arg0: R) => R) => (arg0: R): R => arg0",
+      callComponentDidMountInDEV:
+        "(finishedWork: Fiber, instance: ClassInstance<unknown>): void => {}",
+      callComponentDidUpdateInDEV:
+        "(finishedWork: Fiber, instance: ClassInstance<unknown>, prevProps: Object, prevState: Object, snaphot: Object): void => {}",
+      callComponentDidCatchInDEV:
+        "(instance: ClassInstance<unknown>, errorInfo: CapturedValue<unknown>): void => {}",
+      callComponentWillUnmountInDEV:
+        "(current: Fiber, nearestMountedAncestor: Fiber | null, instance: ClassInstance<unknown>): void => {}",
+      callCreateInDEV:
+        "(effect: Effect): (() => void) | void => () => {}",
+      callDestroyInDEV:
+        "(current: Fiber, nearestMountedAncestor: Fiber | null, destroy: (() => void) | ((arg0: {}) => void)): void => {}",
+      callLazyInitInDEV:
+        "(lazy: LazyComponent<unknown, unknown>): unknown => undefined",
+    };
+    for (const [name, impl] of Object.entries(stubs)) {
+      code = code.replace(
+        new RegExp(`^export const ${name}: [^;]+;$`, "m"),
+        `export const ${name} = ${impl};`,
+      );
+    }
+  }
+  if (rel === "react-reconciler/src/ReactFiberDuplicateViewTransitions.ts") {
+    // scriptc rejects `null as unknown as T` at runtime (SC2018); these DEV-only
+    // caches are unused after tree-shaking but must still be valid literals.
+    code = code.replace("(null as unknown as Map<string, Fiber>)", "new Map<string, Fiber>()");
+    code = code.replace("(null as unknown as { [key: string]: boolean })", "{}");
+  }
   if (rel === "react-reconciler/src/ReactFiberDevToolsHook.ts") {
     code = code.replace("(hook! as Record<string | symbol, unknown>).isDisabled", "(hook! as { isDisabled?: unknown }).isDisabled");
     code = code.replace("(hook! as DynamicValue).supportsFiber", "(hook! as { supportsFiber?: unknown }).supportsFiber");

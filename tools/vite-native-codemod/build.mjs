@@ -184,7 +184,9 @@ function detectJsxRuntimeImport(sourceRoot, explicit) {
     const text = fs.readFileSync(file, "utf8");
     if (/"jsx"\s*:\s*"(react-jsx|react-jsxdev|preserve)"/.test(text)) return "@blitzts/react";
   }
-  return "";
+  // Vite + React projects without a tsconfig still use the automatic JSX runtime
+  // by default via @vitejs/plugin-react.
+  return "@blitzts/react";
 }
 
 function runCommand(cmd, args, cwd, dryRun) {
