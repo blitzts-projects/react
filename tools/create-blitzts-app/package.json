@@ -1,6 +1,6 @@
 {
   "name": "@blitzts/create-app",
-  "version": "0.1.17",
+  "version": "0.1.18",
   "type": "module",
   "description": "Scaffold a Vite or Rsbuild starter project preconfigured for zero-JS native TS builds",
   "bin": {
