@@ -265,7 +265,12 @@ export async function runNativeBuild(opts = {}) {
       cssOut: outDir,
       cssChunks,
       generatedFiles,
-      generatedFileTarget: (abs) => outputFor(abs).replace(/\.module\.css$/, ".module.generated.ts"),
+      generatedFileTarget: (abs, defaultTarget) =>
+        abs.endsWith(".json")
+          ? outputFor(abs).replace(/\.json$/, ".json.generated.ts")
+          : abs.endsWith(".module.css")
+            ? outputFor(abs).replace(/\.module\.css$/, ".module.generated.ts")
+            : defaultTarget,
     });
     diagnostics.push(...result.diagnostics);
     const dest = outputFor(file);

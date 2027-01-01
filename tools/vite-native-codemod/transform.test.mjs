@@ -3,6 +3,9 @@
  * Run with `node tools/vite-native-codemod/transform.test.mjs`.
  */
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { transformSource, DEFAULT_GLOBAL_IMPORTS } from "./transform.mjs";
 
 function run(name, source, opts = {}) {
@@ -50,3 +53,61 @@ const storage = run("storage.ts",
 assert.match(storage, /import \{ localStorage, sessionStorage \} from "@blitzts\/dom";/);
 
 console.log("Web-global codemod tests passed");
+
+// Static expansion of Vite dynamic import / import.meta.glob / CSS module dynamic keys.
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "blitzts-static-"));
+const src = path.join(tmp, "src");
+fs.mkdirSync(path.join(src, "locales"), { recursive: true });
+fs.writeFileSync(path.join(src, "dep.ts"), "export const value = 42;\n");
+fs.writeFileSync(path.join(src, "raw.txt"), 'hello "raw"\n');
+fs.writeFileSync(path.join(src, "styles.module.css"), ".button { color: red }\n.small { color: blue }\n");
+fs.writeFileSync(path.join(src, "locales", "en.json"), '{"ok":"en"}\n');
+fs.writeFileSync(path.join(src, "locales", "zh.json"), '{"ok":"zh"}\n');
+fs.writeFileSync(path.join(src, "locales", "text.json"), '{"ok":"text"}\n');
+
+function runStatic(name, source, aliases = []) {
+  return transformSource({
+    fileName: path.join(src, name),
+    emitFile: path.join(src, name.replace(/\.tsx?$/, ".native.ts")),
+    sourceText: source,
+    aliases,
+    globalImports: DEFAULT_GLOBAL_IMPORTS,
+  });
+}
+
+const dyn = runStatic("dyn.ts",
+  'const mod = await import("./dep");\n'
+  + 'const raw = await import("./raw.txt?raw");\n'
+  + 'console.log(mod.value, raw.default);\n');
+assert.equal(dyn.diagnostics.length, 0);
+assert.match(dyn.code, /import \* as __blitzStatic\d+ from "\.\/dep\.ts";/);
+assert.match(dyn.code, /Promise\.resolve\(__blitzStatic\d+\)/);
+assert.ok(dyn.dependencies.includes(path.join(src, "dep.ts")));
+assert.ok([...dyn.generatedFiles.values()].some((v) => v.includes('export default "hello \\"raw\\"\\n"')));
+
+const glob = runStatic("glob.ts",
+  'const loaders = import.meta.glob<{ ok: string }>(["./locales/*.json", "!./locales/text.json"], { import: "default" });\n'
+  + 'export const load = () => loaders["./locales/en.json"]?.();\n');
+assert.equal(glob.diagnostics.length, 0);
+assert.match(glob.code, /"\.\/locales\/en\.json": \(\) => Promise\.resolve\(__blitzStatic\d+\.default\)/);
+assert.match(glob.code, /"\.\/locales\/zh\.json": \(\) => Promise\.resolve\(__blitzStatic\d+\.default\)/);
+assert.ok(!glob.code.includes('"./locales/text.json":'));
+assert.equal([...glob.generatedFiles.values()].filter((v) => v.includes('"ok":"en"')).length, 1);
+
+const css = runStatic("css.ts",
+  'import styles from "./styles.module.css";\n'
+  + 'export const cls = (variant: string) => styles[variant] + styles.button;\n');
+assert.equal(css.diagnostics.length, 0);
+assert.match(css.code, /__blitzCssLookup0\(variant\)/);
+assert.match(css.code, /import \{ __blitzCssLookup as __blitzCssLookup0 \} from "\.\/styles\.module\.generated\.ts";/);
+assert.ok([...css.generatedFiles.values()].some((v) => v.includes('case "button": return "button";')));
+
+const inline = runStatic("inline.ts",
+  'import css from "./styles.module.css?inline";\n'
+  + 'import workerUrl from "./dep.ts?worker&url";\n'
+  + 'console.log(css, workerUrl);\n');
+assert.equal(inline.diagnostics.filter((d) => d.severity === "error").length, 0);
+assert.match(inline.code, /const css = "\.button \{ color: red \}/);
+assert.match(inline.code, /const workerUrl = "\.\/dep\.ts"/);
+
+console.log("Static Vite feature codemod tests passed");
