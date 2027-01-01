@@ -11,6 +11,7 @@ declare global {
     readonly isTrusted: boolean;
     readonly bubbles: boolean;
     readonly cancelable: boolean;
+    readonly composed: boolean;
     readonly defaultPrevented: boolean;
     preventDefault(): void;
     stopPropagation(): void;
