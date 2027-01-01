@@ -316,6 +316,7 @@ export async function loadRsbuildNativeConfig(opts = {}) {
     htmlTemplate,
     htmlMeta: {
       title: htmlTitle,
+      favicon: typeof raw.html?.favicon === "string" ? raw.html.favicon : undefined,
       mountId: raw.html?.mountId || "root",
       assetPrefix: raw.output?.assetPrefix || "/",
       entryName: "index",
@@ -377,9 +378,54 @@ export function findHtmlTemplate(config, override = "") {
 }
 
 /**
+ * Inline a local favicon (`<link rel="icon" href="/favicon.png">`) as a
+ * `data:` URI so `init({ html })` is self-contained and the native window can
+ * use the exact same icon as the browser. Absolute URLs and data URIs are left
+ * untouched; unsupported formats are reported as warnings.
+ */
+export function inlineHtmlIcon(html, root, publicDir, warnings = []) {
+  return html.replace(/<link\b[^>]*>/gi, (tag) => {
+    const relMatch = tag.match(/\brel\s*=\s*(["'])(.*?)\1/i);
+    if (relMatch === null) return tag;
+    const relTokens = relMatch[2].toLowerCase().split(/\s+/);
+    const isIcon = relTokens.includes("icon")
+      || (relTokens.includes("shortcut") && relTokens.includes("icon"))
+      || relTokens.includes("apple-touch-icon");
+    if (!isIcon) return tag;
+    const hrefMatch = tag.match(/\bhref\s*=\s*(["'])(.*?)\1/i);
+    if (hrefMatch === null) return tag;
+    const href = hrefMatch[2].trim();
+    if (href === "" || /^(data:|https?:|\/\/)/i.test(href)) return tag;
+    const relPath = href.replace(/^\/+/, "").replace(/^\.\//, "");
+    const candidates = [path.resolve(root, relPath), path.resolve(publicDir || root, relPath)];
+    const file = candidates.find((p) => fs.existsSync(p) && fs.statSync(p).isFile());
+    if (file === undefined) {
+      warnings.push(`HTML icon '${href}' not found on disk; OS window icon will be omitted`);
+      return tag;
+    }
+    const ext = path.extname(file).toLowerCase();
+    const mime = ext === ".png" ? "image/png" : ext === ".ico" ? "image/x-icon" : "";
+    if (mime === "") {
+      warnings.push(`HTML icon '${href}' is ${ext || "(no extension)"}; OS window icon requires PNG or ICO`);
+      return tag;
+    }
+    const bytes = fs.readFileSync(file);
+    if (bytes.length > 512 * 1024) {
+      warnings.push(`HTML icon '${href}' exceeds 512 KiB; skipped`);
+      return tag;
+    }
+    const dataUri = `data:${mime};base64,${bytes.toString("base64")}`;
+    let out = tag.replace(/\bhref\s*=\s*(["'])(.*?)\1/i, `href="${dataUri}"`);
+    if (!/\btype\s*=/i.test(out)) out = out.replace(/^<link\b/i, `<link type="${mime}"`);
+    return out;
+  });
+}
+
+/**
  * Normalise a Vite / Rsbuild HTML template for Blitz's `init({ html })`:
  * - substitute Vite `%KEY%` and Rsbuild EJS `<%= key %>` / `<%- key %>` placeholders
- * - apply Rsbuild html.title when the template has no <title>
+ * - apply Rsbuild html.title / html.favicon when the template omits them
+ * - inline local favicon files as data URIs for the native window icon
  * - strip <script> tags (Blitz does not execute JS)
  * - report external stylesheet links (Blitz does not fetch them)
  */
@@ -411,6 +457,14 @@ export function prepareHtmlTemplate(html, defines = {}, config = {}) {
     const titleTag = `<title>${String(values.title)}</title>`;
     out = /<\/head>/i.test(out) ? out.replace(/<\/head>/i, `  ${titleTag}\n  </head>`) : titleTag + "\n" + out;
   }
+  if (config.bundler === "rsbuild" && meta.favicon !== undefined && !/<link\b[^>]*rel\s*=\s*["'][^"']*icon/i.test(out)) {
+    const fav = String(meta.favicon);
+    const prefix = String(values.assetPrefix || "/").replace(/\/?$/, "/");
+    const href = /^(data:|https?:|\/\/)/i.test(fav) ? fav : prefix + fav.replace(/^\/+/, "");
+    const iconTag = `<link rel="icon" href="${href}" />`;
+    out = /<\/head>/i.test(out) ? out.replace(/<\/head>/i, `  ${iconTag}\n  </head>`) : iconTag + "\n" + out;
+  }
+  out = inlineHtmlIcon(out, config.root || process.cwd(), config.publicDir, warnings);
   out = out.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "");
   out = out.replace(/<script\b[^>]*\/\s*>/gi, "");
   if (/<link\b[^>]*rel\s*=\s*["']stylesheet["']/i.test(out)) {

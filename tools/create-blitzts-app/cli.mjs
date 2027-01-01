@@ -136,6 +136,10 @@ const BUNDLER_PLUGIN_DEPS = {
   rsbuild: { "@rsbuild/plugin-react": "^2.1.2" },
 };
 
+function isBinaryTemplate(rel) {
+  return /\.(png|ico|jpe?g|gif|webp|bmp|woff2?|ttf|otf)$/i.test(rel);
+}
+
 function renderFile(content, vars, rel) {
   let text = content;
   for (const [key, value] of Object.entries(vars)) {
@@ -245,13 +249,17 @@ export function createProject(opts) {
   for (const [destRel, srcRel] of files) {
     // npm excludes `.gitignore` from tarballs, so the template stores it as `gitignore`.
     const outRel = destRel === "gitignore" ? ".gitignore" : destRel;
-    const source = fs.readFileSync(path.join(TEMPLATE_DIR, srcRel), "utf8");
-    const content = renderFile(source, vars, outRel);
+    const sourcePath = path.join(TEMPLATE_DIR, srcRel);
     const dest = path.join(targetDir, outRel);
     console.log(`${opts.dryRun ? "[dry-run] " : ""}${toPosix(path.relative(process.cwd(), dest) || name)}`);
     if (!opts.dryRun) {
       fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.writeFileSync(dest, content);
+      if (isBinaryTemplate(outRel)) {
+        fs.copyFileSync(sourcePath, dest);
+      } else {
+        const content = renderFile(fs.readFileSync(sourcePath, "utf8"), vars, outRel);
+        fs.writeFileSync(dest, content);
+      }
     }
   }
 
