@@ -26,6 +26,8 @@ declare global {
     readonly aborted: boolean;
     readonly reason: unknown;
     onabort: ((this: AbortSignal, event: Event) => unknown) | null;
+    addEventListener(type: string, listener: () => void): void;
+    removeEventListener(type: string, listener: () => void): void;
     throwIfAborted(): void;
   }
 
@@ -45,13 +47,17 @@ declare global {
 
   var Event: { new (type: string, init?: unknown): Event };
   var CustomEvent: { new <T = unknown>(type: string, init?: unknown): CustomEvent<T> };
-  // `AbortController`, `AbortSignal` and `FormData` are imported from
-  // `@blitzts/dom` so their types and runtime behaviour stay consistent with
-  // `fetch({ signal })` and `addEventListener({ signal })`. ScriptC's host
-  // AbortSignal also loses its `aborted` getter through structural interface
-  // fields, and host FormData is a Node global (SC2020) that cannot be
-  // constructed natively. The codemod rewrites bare and `window.FormData`
-  // references to these names automatically; none of them is installed globally.
+  var AbortController: { new (): { readonly signal: AbortSignal; abort(reason?: unknown): void } };
+  var AbortSignal: {
+    new (): AbortSignal;
+    abort(reason?: unknown): AbortSignal;
+    any(signals: readonly AbortSignal[]): AbortSignal;
+    timeout(ms: number): AbortSignal;
+  };
+  // `FormData` is a Node global (SC2020) that ScriptC native code cannot
+  // construct. The codemod rewrites bare and `window.FormData` references to
+  // an import from `@blitzts/dom`; `AbortController`/`AbortSignal` are native
+  // host globals and stay global.
   var console: {
     log(...args: unknown[]): void;
     error(...args: unknown[]): void;
