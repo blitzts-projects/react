@@ -29,7 +29,20 @@ declare global {
     throwIfAborted(): void;
   }
 
-  // FormData is declared and installed by `@blitzts/dom/globals`.
+  interface FormData {
+    append(name: string, value: unknown): void;
+    delete(name: string): void;
+    get(name: string): unknown;
+    getAll(name: string): unknown[];
+    has(name: string): boolean;
+    set(name: string, value: unknown): void;
+    forEach(callback: (value: unknown, key: string, parent: FormData) => void): void;
+    entries(): IterableIterator<[string, unknown]>;
+    keys(): IterableIterator<string>;
+    values(): IterableIterator<unknown>;
+    [Symbol.iterator](): IterableIterator<[string, unknown]>;
+  }
+
   var Event: { new (type: string, init?: unknown): Event };
   var CustomEvent: { new <T = unknown>(type: string, init?: unknown): CustomEvent<T> };
   var AbortSignal: {
@@ -37,6 +50,7 @@ declare global {
     abort(reason?: unknown): AbortSignal;
     timeout(ms: number): AbortSignal;
   };
+  var FormData: { new (form?: unknown, submitter?: unknown): FormData };
   var console: {
     log(...args: unknown[]): void;
     error(...args: unknown[]): void;
