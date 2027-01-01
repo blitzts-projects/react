@@ -50,7 +50,9 @@ declare global {
     abort(reason?: unknown): AbortSignal;
     timeout(ms: number): AbortSignal;
   };
-  var FormData: { new (form?: unknown, submitter?: unknown): FormData };
+  // `FormData` is a Node global (SC2020) that ScriptC native code cannot
+  // construct or access. Import `FormData` from `@blitzts/dom` instead; the
+  // codemod rewrites bare `FormData` references automatically.
   var console: {
     log(...args: unknown[]): void;
     error(...args: unknown[]): void;

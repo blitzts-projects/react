@@ -52,6 +52,10 @@ const storage = run("storage.ts",
   + 'console.log(window.localStorage.getItem("k"), sessionStorage.length);\n');
 assert.match(storage, /import \{ localStorage, sessionStorage \} from "@blitzts\/dom";/);
 
+// FormData is a Node global that ScriptC native code cannot construct (SC2020).
+const formData = run("form-data.ts", 'const fd = new FormData();\nfd.append("a", "1");\n');
+assert.match(formData, /import \{ FormData \} from "@blitzts\/dom";/);
+
 const frag = run("frag.tsx",
   'import type { Fragment } from "./ipc";\n'
   + 'export const V = () => <><span>{null as unknown as Fragment}</span></>;\n',
