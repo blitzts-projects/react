@@ -110,4 +110,14 @@ assert.equal(inline.diagnostics.filter((d) => d.severity === "error").length, 0)
 assert.match(inline.code, /const css = "\.button \{ color: red \}/);
 assert.match(inline.code, /const workerUrl = "\.\/dep\.ts"/);
 
+const mapped = transformSource({
+  fileName: path.join(src, "mapped.ts"),
+  emitFile: path.join(tmp, "out", "src", "mapped.ts"),
+  sourceText: 'export const load = () => import("./dep");\n',
+  outputFor: (abs) => path.join(tmp, "out", path.relative(tmp, abs)),
+});
+assert.equal(mapped.diagnostics.length, 0);
+assert.match(mapped.code, /import \* as __blitzStatic0 from "\.\/dep\.ts";/);
+assert.ok(!mapped.code.includes('"../src/dep.ts"'));
+
 console.log("Static Vite feature codemod tests passed");

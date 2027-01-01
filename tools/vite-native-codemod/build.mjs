@@ -265,6 +265,7 @@ export async function runNativeBuild(opts = {}) {
       cssOut: outDir,
       cssChunks,
       generatedFiles,
+      outputFor: (abs) => outputFor(abs),
       generatedFileTarget: (abs, defaultTarget) =>
         abs.endsWith(".json")
           ? outputFor(abs).replace(/\.json$/, ".json.generated.ts")
