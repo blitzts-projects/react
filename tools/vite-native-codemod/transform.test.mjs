@@ -55,9 +55,11 @@ assert.match(storage, /import \{ localStorage, sessionStorage \} from "@blitzts\
 // FormData is a Node global that ScriptC native code cannot construct (SC2020);
 // AbortController/AbortSignal must come from @blitzts/dom to match fetch({ signal }).
 const formData = run("form-data.ts",
-  'const fd = new FormData();\nfd.append("a", "1");\n'
+  'const fd = new window.FormData(document.getElementById("f"));\nfd.append("a", "1");\n'
   + 'const c = new AbortController();\nfetch("/", { signal: c.signal });\n');
 assert.match(formData, /import \{ AbortController, FormData \} from "@blitzts\/dom";/);
+assert.doesNotMatch(formData, /window\.FormData/);
+assert.match(formData, /new FormData\(/);
 
 const frag = run("frag.tsx",
   'import type { Fragment } from "./ipc";\n'

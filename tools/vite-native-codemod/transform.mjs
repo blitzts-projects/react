@@ -349,6 +349,12 @@ function collectBareGlobals(sf, symbolSet, boundNames) {
       return;
     }
     if (is.isPropertyAccessExpression(node)) {
+      // `window.FormData` is rewritten to the imported DOM class below.
+      if (is.isIdentifier(node.expression) && node.expression.text === "window"
+        && node.name?.text === "FormData" && !isShadowed("window")) {
+        needed.add("FormData");
+        return;
+      }
       scan(node.expression);
       return;
     }
@@ -481,6 +487,13 @@ export function transformSource(opts) {
           );
         }
       }
+    }
+    // `window.FormData` is a Node global (SC2020) that native code cannot
+    // construct; route it to the @blitzts/dom import like a bare `FormData`.
+    if (is.isPropertyAccessExpression(node)
+      && is.isIdentifier(node.expression) && node.expression.text === "window"
+      && node.name?.text === "FormData") {
+      return f.createIdentifier("FormData");
     }
     // import.meta.env.KEY / process.env.KEY -> static literal (Vite & Rsbuild public vars)
     if (is.isPropertyAccessExpression(node)) {

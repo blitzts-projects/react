@@ -49,8 +49,9 @@ declare global {
   // `@blitzts/dom` so their types and runtime behaviour stay consistent with
   // `fetch({ signal })` and `addEventListener({ signal })`. ScriptC's host
   // AbortSignal also loses its `aborted` getter through structural interface
-  // fields, and host FormData is a Node global (SC2020). The codemod rewrites
-  // bare references to these names automatically.
+  // fields, and host FormData is a Node global (SC2020) that cannot be
+  // constructed natively. The codemod rewrites bare and `window.FormData`
+  // references to these names automatically; none of them is installed globally.
   var console: {
     log(...args: unknown[]): void;
     error(...args: unknown[]): void;
