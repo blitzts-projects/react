@@ -1,6 +1,6 @@
 {
   "name": "@blitzts/vite-native-codemod",
-  "version": "0.1.20",
+  "version": "0.1.21",
   "type": "module",
   "description": "TypeScript 7.1 AST codemod: Vite / Rsbuild TSX/CSS/env sources to strict native TS for scriptc",
   "bin": {
@@ -11,6 +11,8 @@
     "build.mjs",
     "config.mjs",
     "ffi.mjs",
+    "self-extract.mjs",
+    "self-extract-launcher.c",
     "transform.mjs"
   ],
   "engines": {

@@ -43,11 +43,30 @@ if command -v "$SC" >/dev/null 2>&1 && [[ -f "$CORE_DIR/target/release/libblitz_
   WORK="$(mktemp -d /tmp/blitzts-vendor-verify-XXXXXX)"
   trap 'rm -rf "$WORK"' EXIT
   echo "=== Building and running examples/counter.ts against vendored ABI ==="
-  "$SC" build "$REACT_ROOT/examples/counter.ts" --ffi "$VENDOR/ffi.json" -o "$WORK/counter" 2>/dev/null
+  "$SC" build "$REACT_ROOT/examples/counter.ts" --ffi "$VENDOR/ffi.json" --strip -o "$WORK/counter" 2>/dev/null
   OUT="$("$WORK/counter")"
   echo "$OUT" | grep -q "Count = 0"
   echo "$OUT" | grep -q "Count = 1"
-  echo "VENDOR DOM ABI OK (including live counter interaction)"
+  echo "=== Packing with default self-extract launcher and running ==="
+  node --input-type=module - "$WORK/counter" "$WORK/counter-packed" "$REACT_ROOT/tools/vite-native-codemod/self-extract.mjs" <<'JS'
+import fs from "node:fs";
+const [raw, packed, mod] = process.argv.slice(2);
+const { packSelfExtract, parseTrailer, TRAILER_SIZE } = await import(mod);
+const info = packSelfExtract({ binaryPath: raw, outPath: packed });
+const buf = fs.readFileSync(packed);
+const tr = parseTrailer(buf.subarray(buf.length - TRAILER_SIZE));
+if (!tr || tr.originalSize !== info.originalSize || tr.sha256 !== info.cacheKey) {
+  throw new Error("invalid self-extract trailer");
+}
+if (info.size >= info.originalSize) throw new Error("packed executable is not smaller");
+console.log(`Self-extract pack: ${info.size} bytes (from ${info.originalSize}, ${info.algorithm})`);
+JS
+  OUT="$(XDG_CACHE_HOME="$WORK/cache" "$WORK/counter-packed")"
+  echo "$OUT" | grep -q "Count = 0"
+  echo "$OUT" | grep -q "Count = 1"
+  OUT="$(XDG_CACHE_HOME="$WORK/cache" "$WORK/counter-packed")"
+  echo "$OUT" | grep -q "Count = 1"
+  echo "VENDOR DOM ABI OK (including live counter interaction and self-extract pack)"
 else
   echo "VENDOR DOM ABI OK (source sync; set SCRIPTC_BIN and build core lib for live run)"
 fi

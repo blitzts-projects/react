@@ -6,9 +6,11 @@
  *   TS/TSX import graph   ->  TS 7.1 codemod (Vite/Rsbuild rewrite, JSX preserved)
  *   CSS / CSS modules     ->  static APP_CSS TS string constant for init({ css })
  *   scriptc coverage      ->  static blocker check
- *   scriptc build --ffi   ->  native binary
+ *   scriptc build --strip ->  native binary
+ *   self-extract packer   ->  single-file compressed executable with cache
  */
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { transformSource, DIAGNOSTIC_CODES, DEFAULT_GLOBAL_IMPORTS } from "./transform.mjs";
@@ -16,6 +18,7 @@ import {
   loadNativeConfig, extractHtmlEntry, findHtmlTemplate, prepareHtmlTemplate, RSBUILD_DEFAULT_HTML,
 } from "./config.mjs";
 import { resolveFfiFile } from "./ffi.mjs";
+import { packSelfExtract } from "./self-extract.mjs";
 
 const JSX_D_TS = `/**
  * Minimal JSX type surface for scriptc's classic JSX lowering.
@@ -184,6 +187,7 @@ function runCommand(cmd, args, cwd, dryRun) {
  * @param {string} [opts.scriptc] Path to scriptc executable (default 'scriptc').
  * @param {boolean} [opts.dryRun] Only generate native TS sources, print scriptc commands.
  * @param {boolean} [opts.skipCoverage] Skip `scriptc coverage`.
+ * @param {boolean} [opts.selfExtract] Pack into a self-extracting executable (default true).
  */
 export async function runNativeBuild(opts = {}) {
   const config = await loadNativeConfig({
@@ -350,10 +354,28 @@ export async function runNativeBuild(opts = {}) {
     status = runCommand(scriptc, coverageArgs, sourceRoot, dryRun);
     if (status !== 0) throw new Error(`scriptc coverage failed (exit ${status})`);
   }
+  let packed = null;
   if (opts.ffi || opts.binaryOut) {
-    const binaryOut = opts.binaryOut || path.join(outDir, "app");
-    status = runCommand(scriptc, ["build", entryOut, "--ffi", ffiInfo.ffiPath, "-o", path.resolve(binaryOut)], sourceRoot, dryRun);
-    if (status !== 0) throw new Error(`scriptc build failed (exit ${status})`);
+    const binaryOut = path.resolve(opts.binaryOut || path.join(outDir, "app"));
+    const selfExtract = opts.selfExtract !== false;
+    let rawOut = binaryOut;
+    let tmpDir = null;
+    if (selfExtract && !dryRun) {
+      tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "blitzts-build-"));
+      rawOut = path.join(tmpDir, "raw");
+    }
+    try {
+      status = runCommand(scriptc, ["build", entryOut, "--ffi", ffiInfo.ffiPath, "--strip", "-o", rawOut], sourceRoot, dryRun);
+      if (status !== 0) throw new Error(`scriptc build failed (exit ${status})`);
+      if (selfExtract && !dryRun) {
+        packed = packSelfExtract({ binaryPath: rawOut, outPath: binaryOut });
+        console.log(
+          `Self-extract pack: ${packed.size} bytes (from ${packed.originalSize}, ${packed.algorithm}, cache ${packed.cacheKey.slice(0, 12)})`,
+        );
+      }
+    } finally {
+      if (tmpDir) fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   }
-  return { config, entryOut, outDir, cssDest, outputs, diagnostics, ffi: ffiInfo };
+  return { config, entryOut, outDir, cssDest, outputs, diagnostics, ffi: ffiInfo, packed };
 }

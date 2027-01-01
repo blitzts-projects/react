@@ -7,6 +7,10 @@
  *     --config vite.config.ts --out-dir .native \
  *     --ffi ../core/blitz-capi/examples/scriptc-app/ffi.json --dry-run
  *
+ * By default --binary-out produces a self-extracting compressed executable
+ * (--strip + launcher, cached on first run); pass --no-self-extract for a
+ * plain --strip binary.
+ *
  * Single-file codemod:
  *   node tools/vite-native-codemod/cli.mjs --in examples/counter.tsx \
  *     --jsx-runtime-import ../runtime/react.ts \
@@ -128,6 +132,7 @@ function parseBuildArgs(argv) {
     noDefaultAliases: false,
     noInit: false,
     noGlobals: false,
+    noSelfExtract: false,
     defines: {},
   };
   const flags = {
@@ -136,6 +141,7 @@ function parseBuildArgs(argv) {
     "no-default-aliases": "noDefaultAliases",
     "no-init": "noInit",
     "no-globals": "noGlobals",
+    "no-self-extract": "noSelfExtract",
   };
   for (let i = 2; i < argv.length; i++) {
     const raw = argv[i];
@@ -176,7 +182,7 @@ function parseBuildArgs(argv) {
 async function main() {
   if (process.argv.includes("--build")) {
     const args = parseBuildArgs(process.argv);
-    await runNativeBuild(args);
+    await runNativeBuild({ ...args, selfExtract: !args.noSelfExtract });
     return;
   }
   const args = parseArgs(process.argv);

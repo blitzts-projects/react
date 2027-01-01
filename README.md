@@ -130,7 +130,7 @@ npm create @blitzts/app@latest my-app -- --bundler rsbuild --template react
 | `npm run dev` | 标准 Vite / Rsbuild 浏览器开发（`index.html` → `src/browser.tsx` 渲染 `App`） |
 | `npm run typecheck` | 浏览器侧严格 TS（`tsconfig.json`，`jsx: react-jsx` + `vite/client` / `@rsbuild/core/types`） |
 | `npm run native:check` | 复用 `vite.config.ts` / `rsbuild.config.ts` 生成 `.native/*.ts(x)` + `APP_CSS` / `APP_HTML`，严格 TS 校验，**零 JS 产物** |
-| `npm run native:build` | 在 `native:check` 基础上调用 `scriptc coverage` + `scriptc build --ffi` |
+| `npm run native:build` | 在 `native:check` 基础上调用 `scriptc coverage` + `scriptc build --ffi --strip`，默认打包为自解压可执行单文件（首次运行解压到内容寻址缓存并 `execv` 替换；`--no-self-extract` 可输出普通 stripped ELF） |
 
 native 构建直接解析 `index.html` 的 `<script type="module" src="/src/browser.tsx">`，复用浏览器挂载入口作为 native 入口；codemod 仅将裸 `document` 绑定到 `@blitzts/dom`，不注入 `flushSync`、不改写 React 的调度链——首次渲染与后续状态更新都走 React 官方的「microtask → Scheduler → render」异步调度。`build.rollupOptions.input`（Vite）/ `source.entry`（Rsbuild）指定的 `src/main.tsx` 作为业务组件/模型定义被依赖图纳入；浏览器源码零改动，native 构建全程不调用 `vite build` / `rsbuild build` / Rollup。
 
