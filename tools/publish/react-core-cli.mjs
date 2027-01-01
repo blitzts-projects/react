@@ -44,7 +44,7 @@ const EXCLUDE_RE = [
 const IMPORT_RE = /(\bfrom\s*|\bimport\s*|\bimport\s*\()(["'])([^"']+)\2/g;
 
 function parseArgs(argv) {
-  const args = { scope: "@blitzts", version: "19.3.11", tag: "latest", registry: "", access: "public", publish: false, pack: false, yes: false };
+  const args = { scope: "@blitzts", version: "19.3.14", tag: "latest", registry: "", access: "public", publish: false, pack: false, yes: false };
   const flags = new Set(["publish", "pack", "yes"]);
   for (let i = 2; i < argv.length; i++) {
     const raw = argv[i];

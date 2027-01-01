@@ -19,7 +19,7 @@ const OUT = path.join(ROOT, "dist/npm/react-dom");
 const FILES = ["client.ts", "host-config.ts", "index.ts"];
 
 function parseArgs(argv) {
-  const args = { scope: "@blitzts", version: "19.3.11", tag: "latest", registry: "", access: "public", publish: false, pack: false, yes: false };
+  const args = { scope: "@blitzts", version: "19.3.14", tag: "latest", registry: "", access: "public", publish: false, pack: false, yes: false };
   const flags = new Set(["publish", "pack", "yes"]);
   for (let i = 2; i < argv.length; i++) {
     const raw = argv[i];
@@ -41,7 +41,7 @@ function main() {
   fs.mkdirSync(OUT, { recursive: true });
   for (const name of FILES) fs.copyFileSync(path.join(SRC, name), path.join(OUT, name));
   fs.copyFileSync(path.join(ROOT, "LICENSE"), path.join(OUT, "LICENSE"));
-  fs.writeFileSync(path.join(OUT, "README.md"), `# ${pkgName}\n\nReactDOM client and DOM host configuration for the statically compiled React 19 reconciler, bound to \`@blitzts/dom\` (Blitz C ABI). Ships uncompiled \`.ts\` sources only, 0 \`any\`, 0 \`__DEV__\`.\n\n\`\`\`bash\nnpm install ${pkgName}@${args.version} ${coreName}@${args.version} @blitzts/dom@0.1.1\n\`\`\`\n`);
+  fs.writeFileSync(path.join(OUT, "README.md"), `# ${pkgName}\n\nReactDOM client and DOM host configuration for the statically compiled React 19 reconciler, bound to \`@blitzts/dom\` (Blitz C ABI). Ships uncompiled \`.ts\` sources only, 0 \`any\`, 0 \`__DEV__\`.\n\n\`\`\`bash\nnpm install ${pkgName}@${args.version} ${coreName}@${args.version} @blitzts/dom@0.2.0\n\`\`\`\n`);
 
   const pkgJson = {
     name: pkgName,
@@ -62,7 +62,7 @@ function main() {
     },
     files: ["LICENSE", "README.md", "**/*.ts"],
     sideEffects: false,
-    dependencies: { [coreName]: `^${args.version}`, "@blitzts/dom": "^0.1.1" },
+    dependencies: { [coreName]: `^${args.version}`, "@blitzts/dom": "^0.2.0" },
     repository: { type: "git", url: "https://github.com/blitzts-projects/react.git", directory: "dist/npm/react-dom" },
   };
   fs.writeFileSync(path.join(OUT, "package.json"), JSON.stringify(pkgJson, null, 2) + "\n");
