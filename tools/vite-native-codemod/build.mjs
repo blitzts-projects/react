@@ -14,6 +14,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { transformSource, DIAGNOSTIC_CODES, DEFAULT_GLOBAL_IMPORTS } from "./transform.mjs";
+import { inlineCssAssetUrls } from "./css-assets.mjs";
 import {
   loadNativeConfig, extractHtmlEntry, findHtmlTemplate, prepareHtmlTemplate, RSBUILD_DEFAULT_HTML,
 } from "./config.mjs";
@@ -356,7 +357,7 @@ export async function runNativeBuild(opts = {}) {
   let cssDest = "";
   if (cssChunks.size > 0) {
     const merged = [...cssChunks.entries()]
-      .map(([abs, css]) => `/* from: ${path.basename(abs)} */\n${css.trim()}`)
+      .map(([abs, css]) => `/* from: ${path.basename(abs)} */\n${inlineCssAssetUrls(css.trim(), abs)}`)
       .join("\n\n") + "\n";
     cssDest = path.join(outDir, "app.css");
     fs.writeFileSync(cssDest, merged);

@@ -794,6 +794,16 @@
       "returns": "u32"
     },
     {
+      "name": "blitzNodeCreateElementNS",
+      "symbol": "blitz_node_create_element_ns",
+      "params": [
+        "u32",
+        "string",
+        "string"
+      ],
+      "returns": "u32"
+    },
+    {
       "name": "blitzNodeCreateText",
       "symbol": "blitz_node_create_text",
       "params": [

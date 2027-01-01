@@ -31,6 +31,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { transformSource } from "./transform.mjs";
+import { inlineCssAssetUrls } from "./css-assets.mjs";
 import { runNativeBuild } from "./build.mjs";
 import { runBoaBuild } from "./boa.mjs";
 
@@ -237,7 +238,7 @@ async function main() {
     }
     if (args.cssOut && cssChunks.size > 0) {
       const merged = [...cssChunks.entries()]
-        .map(([abs, css]) => `/* from: ${path.basename(abs)} */\n${css.trim()}`)
+        .map(([abs, css]) => `/* from: ${path.basename(abs)} */\n${inlineCssAssetUrls(css.trim(), abs)}`)
         .join("\n\n") + "\n";
       const cssDest = path.resolve(args.cssOut);
       fs.mkdirSync(path.dirname(cssDest), { recursive: true });

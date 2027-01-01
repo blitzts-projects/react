@@ -192,9 +192,59 @@ function ensureFrameCallback(targetEngine: number): void {
   });
 }
 
+function decodeDataUrlBytes(url: string): Uint8Array | null {
+  if (url.length < 6 || url.substring(0, 5).toLowerCase() !== "data:") return null;
+  const comma = url.indexOf(",");
+  if (comma < 0) return null;
+  const meta = url.substring(5, comma).toLowerCase();
+  const payload = url.substring(comma + 1);
+  if (meta.indexOf(";base64") < 0) {
+    try {
+      return encoder.encode(decodeURIComponent(payload));
+    } catch {
+      return encoder.encode(payload);
+    }
+  }
+  let clean = "";
+  for (let i = 0; i < payload.length; i++) {
+    const ch = payload.charAt(i);
+    if (ch === " " || ch === "\n" || ch === "\r" || ch === "\t") continue;
+    clean += ch;
+  }
+  let end = clean.length;
+  while (end > 0 && clean.charAt(end - 1) === "=") end--;
+  if (end === 0 || end % 4 === 1) return null;
+  const out = new Uint8Array(Math.floor((end * 3) / 4));
+  let acc = 0;
+  let bits = 0;
+  let pos = 0;
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  for (let i = 0; i < end; i++) {
+    const v = alphabet.indexOf(clean.charAt(i));
+    if (v < 0) return null;
+    acc = (acc << 6) | v;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      if (pos < out.length) {
+        out[pos] = (acc >> bits) & 255;
+        pos++;
+      }
+    }
+  }
+  return pos === out.length ? out : out.subarray(0, pos);
+}
+
 function resolveResource(url: string): Uint8Array | null {
   const cached = resourceContents.get(url);
   if (cached !== undefined) return cached;
+  if (url.length > 5 && url.substring(0, 5).toLowerCase() === "data:") {
+    const decoded = decodeDataUrlBytes(url);
+    if (decoded !== null) {
+      resourceContents.set(url, decoded);
+      return decoded;
+    }
+  }
   if (resourceLoader !== null) {
     const loaded = resourceLoader(url);
     if (loaded !== null) {
@@ -230,8 +280,27 @@ function ensureResourceCallback(targetEngine: number): void {
   blitzSetResourceCallback(targetEngine, (url, requestId) => {
     const data = resolveResource(url);
     // The C side resolves the owning document from `requestId`; pass 0 here.
-    if (data !== null) blitzDocumentProvideResource(0, requestId, data);
-    else blitzDocumentFailResource(0, requestId, "resource not found: " + url);
+    if (data !== null) {
+      blitzDocumentProvideResource(0, requestId, data);
+      return;
+    }
+    // Remote resources referenced by `<img src>` / CSS cannot be served by the
+    // synchronous resource callback directly. Fetch through the host's native
+    // fetch and provide the bytes when they arrive, caching them for later frames.
+    if (url.startsWith("http://") || url.startsWith("https://")) {
+      domFetch(url).then((response: Response) => {
+        if (!response.ok) throw new Error("HTTP " + String(response.status));
+        return response.arrayBuffer();
+      }).then((buffer: ArrayBuffer) => {
+        const bytes = new Uint8Array(buffer);
+        registerResourceContent(url, bytes);
+        blitzDocumentProvideResource(0, requestId, bytes);
+      }).catch(() => {
+        blitzDocumentFailResource(0, requestId, "resource fetch failed: " + url);
+      });
+      return;
+    }
+    blitzDocumentFailResource(0, requestId, "resource not found: " + url);
   });
 }
 
@@ -2170,6 +2239,28 @@ let timerSeq = 0;
 const timeoutHandles = new Map<number, TimerHandle>();
 const intervalHandles = new Map<number, TimerHandle>();
 
+/** Structural view of the runtime's built-in `MessagePort` (no scriptc lowering for the lib type). */
+export interface MessagePortLike {
+  onmessage: ((event: MessageEvent) => void) | null;
+  onmessageerror: ((event: MessageEvent) => void) | null;
+  postMessage(message: unknown, transfer?: unknown): void;
+  addEventListener(
+    type: string,
+    listener: (event: BlitzEvent) => void,
+    options?: boolean | AddEventListenerOptions,
+  ): void;
+  removeEventListener(type: string, listener?: (event: BlitzEvent) => void): void;
+  start(): void;
+  close(): void;
+}
+
+export interface MessageChannelLike {
+  readonly port1: MessagePortLike;
+  readonly port2: MessagePortLike;
+}
+
+export type MessageChannelConstructor = new () => MessageChannelLike;
+
 export class BlitzWindow {
   doc: number;
   engine: number;
@@ -2184,6 +2275,11 @@ export class BlitzWindow {
   readonly WheelEvent: typeof DomWheelEvent = DomWheelEvent;
   readonly FocusEvent: typeof DomFocusEvent = DomFocusEvent;
   readonly InputEvent: typeof DomInputEvent = DomInputEvent;
+  // `MessagePort` has no scriptc lowering yet, so `window.MessageChannel` is
+  // typed structurally to keep the slot static; ports are reached via
+  // `channel.port1/2` and follow the runtime's built-in Web API.
+  readonly MessageChannel: MessageChannelConstructor =
+    MessageChannel as unknown as MessageChannelConstructor;
   readonly UIEvent: typeof DomUIEvent = DomUIEvent;
   readonly DragEvent: typeof DomDragEvent = DomDragEvent;
   readonly CompositionEvent: typeof DomCompositionEvent = DomCompositionEvent;
@@ -2738,8 +2834,13 @@ export class BlitzDocument {
     const node = wrapNode(handle, this.handle);
     return node instanceof BlitzElement ? node : null;
   }
-  createElementNS(_namespaceURI: string | null, qualifiedName: string): BlitzElement {
-    return this.createElement(qualifiedName);
+  createElementNS(namespaceURI: string | null, qualifiedName: string): BlitzElement {
+    const ns = namespaceURI ?? "";
+    const handle = blitzNodeCreateElementNS(this.handle, ns, qualifiedName);
+    if (handle === 0) return this.createElement(qualifiedName);
+    const el = adoptCustomElement(qualifiedName.toLowerCase(), handle, this.handle);
+    putNode(el);
+    return el;
   }
   execCommand(commandId: string, _showUI?: boolean, value?: string): boolean {
     const command = commandId.toLowerCase();

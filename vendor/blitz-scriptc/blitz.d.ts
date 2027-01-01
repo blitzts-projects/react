@@ -171,6 +171,8 @@ declare function blitzNodePreviousSibling(a: number): number;
 declare function blitzNodeNextSibling(a: number): number;
 /** Create an element in `doc`. */
 declare function blitzNodeCreateElement(a: number, b: string): number;
+/** Create an element in `doc` with an explicit namespace URI. */
+declare function blitzNodeCreateElementNS(a: number, b: string, c: string): number;
 /** Create a text node in `doc`. */
 declare function blitzNodeCreateText(a: number, b: string): number;
 /** Create a comment node in `doc`. */

@@ -160,6 +160,20 @@ function appendAt(parent: BlitzNode, child: BlitzNode, before: BlitzNode | null)
 
 const rootNodeByContainer = new Map<PanContainer, BlitzNode>();
 
+const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+const SVG_TAGS = new Set([
+  "svg", "g", "defs", "symbol", "use", "image", "switch", "marker", "pattern",
+  "path", "rect", "circle", "ellipse", "line", "polyline", "polygon",
+  "text", "tspan", "textPath", "clipPath", "mask", "foreignObject", "view",
+  "linearGradient", "radialGradient", "stop", "filter", "feBlend",
+  "feColorMatrix", "feComponentTransfer", "feComposite", "feConvolveMatrix",
+  "feDiffuseLighting", "feDisplacementMap", "feDistantLight", "feDropShadow",
+  "feFlood", "feFuncA", "feFuncB", "feFuncG", "feFuncR", "feGaussianBlur",
+  "feImage", "feMerge", "feMergeNode", "feMorphology", "feOffset",
+  "fePointLight", "feSpecularLighting", "feSpotLight", "feTile",
+  "feTurbulence", "animate", "animateMotion", "animateTransform", "mpath", "set",
+]);
+
 function rootOf(container: PanContainer): BlitzNode {
   const root = rootNodeByContainer.get(container);
   if (root === undefined) throw new Error("React DOM: container not registered");
@@ -170,7 +184,9 @@ function rootOf(container: PanContainer): BlitzNode {
 export const DOMHostConfig = {
 
   createInstance(type: Type, props: Props, _rootContainer: PanContainer): HostNode {
-    const el = document.createElement(type);
+    const el = SVG_TAGS.has(type)
+      ? document.createElementNS(SVG_NAMESPACE, type)
+      : document.createElement(type);
     applyProps(el, props, null);
     const id = register(el);
     return { id, type, props, name: type };
