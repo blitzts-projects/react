@@ -8,8 +8,10 @@
   },
   "files": [
     "cli.mjs",
+    "boa.mjs",
     "build.mjs",
     "config.mjs",
+    "css-assets.mjs",
     "ffi.mjs",
     "native-jsx.mjs",
     "self-extract.mjs",

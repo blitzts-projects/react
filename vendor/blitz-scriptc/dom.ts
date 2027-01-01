@@ -2241,8 +2241,8 @@ const intervalHandles = new Map<number, TimerHandle>();
 
 /** Structural view of the runtime's built-in `MessagePort` (no scriptc lowering for the lib type). */
 export interface MessagePortLike {
-  onmessage: ((event: MessageEvent) => void) | null;
-  onmessageerror: ((event: MessageEvent) => void) | null;
+  onmessage: ((event: DomMessageEvent) => void) | null;
+  onmessageerror: ((event: DomMessageEvent) => void) | null;
   postMessage(message: unknown, transfer?: unknown): void;
   addEventListener(
     type: string,
@@ -2260,6 +2260,12 @@ export interface MessageChannelLike {
 }
 
 export type MessageChannelConstructor = new () => MessageChannelLike;
+
+// scriptc provides `MessageChannel` as a runtime built-in, but the generated
+// @blitzts/dom package does not declare it as a global TS binding. A local
+// ambient declaration keeps strict consumer typechecks happy while erasing to
+// the same global identifier at runtime.
+declare const MessageChannel: MessageChannelConstructor;
 
 export class BlitzWindow {
   doc: number;
