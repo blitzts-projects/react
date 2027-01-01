@@ -28,9 +28,9 @@ npm run native:check   # 生成 .native/*.ts(x) + APP_CSS / APP_HTML，严格校
 npm run native:build   # 在 native:check 基础上执行 scriptc coverage + scriptc build
 ```
 
-`native:build` 默认读取 `__FFI_PATH__`（162 个 C ABI bindings，ABI v2）。`@blitzts/dom` 以 `optionalDependencies` 声明四个平台原生库（Linux x64 / macOS arm64+x64 / Windows x64），npm 按当前平台只安装匹配的一个；codemod 自动把其绝对路径写入 `.native/ffi.json` 供 `scriptc` 链接，无需手工配置或本地编译 Rust。
+`native:build` 默认读取 `__FFI_PATH__`（180 个 C ABI bindings，ABI v2）。`@blitzts/dom` 以 `optionalDependencies` 声明四个平台原生库（Linux x64 / macOS arm64+x64 / Windows x64），npm 按当前平台只安装匹配的一个；codemod 自动把其绝对路径写入 `.native/ffi.json` 供 `scriptc` 链接，无需手工配置或本地编译 Rust。
 
-若需要显示真实的操作系统窗口，在 native 入口调用 `@blitzts/dom` 的 `showWindow(title?)`：它创建 winit 窗口并用 softbuffer 持续呈现 Blitz 渲染帧，窗口事件会转发给文档。未调用时构建仍为无头离屏模式（适合 CI / 截图导出）。
+若需要显示真实的操作系统窗口，在 native 入口调用 `@blitzts/dom` 的 `showWindow(title?, icon?)`：它创建 winit 窗口并用 softbuffer 持续呈现 Blitz 渲染帧，窗口事件会转发给文档。窗口初始标题与图标对齐 Web 标准，默认取自 `index.html` 的 `<title>` 与 `<link rel="icon">`（本地 PNG/ICO 由 codemod 内联为 `data:` URI；Rsbuild 也支持 `html.title` / `html.favicon`）；运行时修改 `document.title` 或 `<link rel="icon">` 会同步更新窗口。未调用时构建仍为无头离屏模式（适合 CI / 截图导出）。
 
 ## __BUNDLER__ 语法支持
 
