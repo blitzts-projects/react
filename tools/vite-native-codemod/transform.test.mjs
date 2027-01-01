@@ -93,11 +93,18 @@ assert.ok([...dyn.generatedFiles.values()].some((v) => v.includes('export defaul
 
 const glob = runStatic("glob.ts",
   'const loaders = import.meta.glob<{ ok: string }>(["./locales/*.json", "!./locales/text.json"], { import: "default" });\n'
-  + 'export const load = () => loaders["./locales/en.json"]?.();\n');
+  + 'export const load = (locale: string) => loaders[`./locales/${locale}.json`]?.();\n'
+  + 'export const fixed = () => loaders["./locales/en.json"]?.();\n');
 assert.equal(glob.diagnostics.length, 0);
-assert.match(glob.code, /"\.\/locales\/en\.json": \(\) => Promise\.resolve\(__blitzStatic\d+\.default\)/);
-assert.match(glob.code, /"\.\/locales\/zh\.json": \(\) => Promise\.resolve\(__blitzStatic\d+\.default\)/);
-assert.ok(!glob.code.includes('"./locales/text.json":'));
+assert.match(glob.code, /import \* as __blitzGlob0 from "\.\/[^"]+\.glob0\.generated\.ts";/);
+assert.match(glob.code, /__blitzGlob0\.__blitzLookup\(`\.\/locales\/\$\{locale\}\.json`\)/);
+assert.match(glob.code, /loaders\["\.\/locales\/en\.json"\]/);
+const globModule = [...glob.generatedFiles.entries()].find(([k]) => k.endsWith(".glob0.generated.ts"));
+assert.ok(globModule, "glob module generated");
+assert.match(globModule[1], /"\.\/locales\/en\.json": \(\) => Promise\.resolve\(__blitzStatic\d+\.default\)/);
+assert.match(globModule[1], /"\.\/locales\/zh\.json": \(\) => Promise\.resolve\(__blitzStatic\d+\.default\)/);
+assert.match(globModule[1], /export function __blitzLookup\(key: string\): \(\(\) => Promise<__BlitzGlobModule>\) \| undefined/);
+assert.ok(!globModule[1].includes('"./locales/text.json":'));
 assert.equal([...glob.generatedFiles.values()].filter((v) => v.includes('"ok":"en"')).length, 1);
 
 const css = runStatic("css.ts",
