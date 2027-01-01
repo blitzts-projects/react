@@ -108,6 +108,7 @@ function bundlerCommand(root, bundler, outDir) {
  * @param {string} [opts.bundler] 'auto' | 'vite' | 'rsbuild'.
  * @param {string} [opts.runner] Path to blitz-boa-runner executable.
  * @param {boolean} [opts.cleanDeps] Force isolated unpatched dependency view.
+ * @param {string} [opts.webOrigin] HTTP origin of a live backend (e.g. http://127.0.0.1:8080).
  * @param {boolean} [opts.dryRun] Only print commands.
  */
 export async function runBoaBuild(opts = {}) {
@@ -115,6 +116,8 @@ export async function runBoaBuild(opts = {}) {
   const outDir = path.resolve(opts.outDir || path.join(root, ".boa"));
   const bundler = detectBundler(root, opts.bundler);
   const runner = opts.runner || process.env.BLITZ_BOA_RUNNER || "blitz-boa-runner";
+  const webOrigin = opts.webOrigin || process.env.BLITZ_BOA_WEB_ORIGIN || "";
+  const runnerArgs = webOrigin ? ["--web-origin", webOrigin] : [];
 
   const clean = opts.cleanDeps || needsCleanDeps(root);
   let workspace = root;
@@ -129,7 +132,7 @@ export async function runBoaBuild(opts = {}) {
     console.log(`[boa] backend=boa bundler=${bundler} clean-deps=${clean}`);
     if (opts.dryRun) {
       console.log(`[dry-run] ${cmd} ${args.join(" ")}`);
-      console.log(`[dry-run] ${runner} --mode web ${path.join(outDir, "index.html")} --dump-dom --json ${path.join(outDir, "boa-report.json")}`);
+      console.log(`[dry-run] ${runner} --mode web ${path.join(outDir, "index.html")} ${runnerArgs.join(" ")} --dump-dom --json ${path.join(outDir, "boa-report.json")}`);
       return { outDir, bundler, cleanDeps: clean };
     }
     run(cmd, args, workspace);
@@ -139,7 +142,7 @@ export async function runBoaBuild(opts = {}) {
       throw new Error(`BOA backend: expected ${entryHtml} from ${bundler} build`);
     }
     const reportPath = path.join(outDir, "boa-report.json");
-    run(runner, ["--mode", "web", entryHtml, "--dump-dom", "--json", reportPath], root);
+    run(runner, ["--mode", "web", entryHtml, ...runnerArgs, "--dump-dom", "--json", reportPath], root);
     console.log(`[boa] report: ${reportPath}`);
     return { outDir, entryHtml, reportPath, bundler, cleanDeps: clean };
   } finally {

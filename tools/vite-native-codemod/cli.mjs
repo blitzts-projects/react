@@ -133,6 +133,7 @@ function parseBuildArgs(argv) {
     scriptc: "",
     backend: "scriptc",
     runner: "",
+    webOrigin: "",
     cleanDeps: false,
     dryRun: false,
     skipCoverage: false,
@@ -181,6 +182,7 @@ function parseBuildArgs(argv) {
     else if (key === "scriptc") args.scriptc = value;
     else if (key === "backend") args.backend = value;
     else if (key === "runner") args.runner = value;
+    else if (key === "web-origin") args.webOrigin = value;
     else if (key === "define") {
       const [name, parsed] = parseDefineValue(value);
       args.defines[name] = parsed;
