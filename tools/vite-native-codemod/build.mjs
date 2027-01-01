@@ -16,6 +16,7 @@ import {
   loadNativeConfig, extractHtmlEntry, findHtmlTemplate, prepareHtmlTemplate, RSBUILD_DEFAULT_HTML,
 } from "./config.mjs";
 import { resolveFfiFile } from "./ffi.mjs";
+import { materializeUpstreamSources } from "@blitzts/port/upstream-source";
 
 const JSX_D_TS = `/**
  * Minimal JSX type surface for scriptc's classic JSX lowering.
@@ -334,6 +335,24 @@ export async function runNativeBuild(opts = {}) {
   console.log(`Output: ${outDir} (zero JS emitted)`);
   if (errors.length > 0) {
     throw new Error(`Native build aborted: ${errors.length} error diagnostic(s)`);
+  }
+
+  // Upstream TS source substitution: packages opt in with
+  // `"scriptc": { "source": true }` in package.json; the exact installed
+  // version tag is fetched and exposed as a ScriptC source-package view.
+  if (opts.upstreamSources !== false) {
+    const report = materializeUpstreamSources(
+      outDir,
+      path.join(sourceRoot, "node_modules"),
+      opts.upstreamCache ? path.resolve(opts.upstreamCache) : path.join(outDir, ".upstream-cache"),
+      { extraSources: opts.sourceOverrides },
+    );
+    if (report.replaced.length > 0) {
+      console.log(
+        `Upstream TS sources: ${report.replaced.length} package(s), linked ${report.linked.length} `
+        + `(${report.replaced.map((r) => `${r.pkg}@${r.version}`).join(", ")})`,
+      );
+    }
   }
 
   const scriptc = opts.scriptc || "scriptc";

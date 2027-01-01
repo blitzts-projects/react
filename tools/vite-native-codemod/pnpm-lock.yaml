@@ -10,7 +10,7 @@ importers:
     dependencies:
       '@blitzts/port':
         specifier: github:blitzts-projects/port
-        version: git+https://github.com/blitzts-projects/port.git#8dd4a3db3921fa16beabcb604e51031e052fd436
+        version: git+https://github.com/blitzts-projects/port.git#e7777336854e859d9eb78d982d13223276a8d822
       typescript:
         specifier: ^7.1.2
         version: 7.1.2
@@ -21,8 +21,8 @@ importers:
 
 packages:
 
-  '@blitzts/port@git+https://github.com/blitzts-projects/port.git#8dd4a3db3921fa16beabcb604e51031e052fd436':
-    resolution: {commit: 8dd4a3db3921fa16beabcb604e51031e052fd436, repo: https://github.com/blitzts-projects/port.git, type: git}
+  '@blitzts/port@git+https://github.com/blitzts-projects/port.git#e7777336854e859d9eb78d982d13223276a8d822':
+    resolution: {commit: e7777336854e859d9eb78d982d13223276a8d822, repo: https://github.com/blitzts-projects/port.git, type: git}
     version: 0.1.0
     engines: {node: '>=22'}
     hasBin: true
@@ -436,7 +436,7 @@ packages:
 
 snapshots:
 
-  '@blitzts/port@git+https://github.com/blitzts-projects/port.git#8dd4a3db3921fa16beabcb604e51031e052fd436':
+  '@blitzts/port@git+https://github.com/blitzts-projects/port.git#e7777336854e859d9eb78d982d13223276a8d822':
     dependencies:
       typescript: 7.1.2
 

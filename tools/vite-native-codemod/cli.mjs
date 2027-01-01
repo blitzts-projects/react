@@ -128,6 +128,9 @@ function parseBuildArgs(argv) {
     noDefaultAliases: false,
     noInit: false,
     noGlobals: false,
+    upstreamSources: undefined,
+    upstreamCache: "",
+    sourceOverrides: {},
     defines: {},
   };
   const flags = {
@@ -136,6 +139,7 @@ function parseBuildArgs(argv) {
     "no-default-aliases": "noDefaultAliases",
     "no-init": "noInit",
     "no-globals": "noGlobals",
+    "no-upstream-sources": "noUpstreamSources",
   };
   for (let i = 2; i < argv.length; i++) {
     const raw = argv[i];
@@ -143,7 +147,8 @@ function parseBuildArgs(argv) {
     const key = raw.slice(2);
     if (key === "build") continue;
     if (flags[key]) {
-      args[flags[key]] = true;
+      if (key === "no-upstream-sources") args.upstreamSources = false;
+      else args[flags[key]] = true;
       continue;
     }
     if (i + 1 >= argv.length) throw new Error(`Missing value for --${key}`);
@@ -165,6 +170,12 @@ function parseBuildArgs(argv) {
     else if (key === "ffi") args.ffi = value;
     else if (key === "binary-out") args.binaryOut = value;
     else if (key === "scriptc") args.scriptc = value;
+    else if (key === "upstream-cache") args.upstreamCache = value;
+    else if (key === "source") {
+      const eq = value.indexOf("=");
+      if (eq < 0) throw new Error(`Invalid --source '${value}', expected <pkg>=<git-url>`);
+      args.sourceOverrides[value.slice(0, eq)] = value.slice(eq + 1);
+    }
     else if (key === "define") {
       const [name, parsed] = parseDefineValue(value);
       args.defines[name] = parsed;
