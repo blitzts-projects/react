@@ -56,8 +56,8 @@ assert.match(storage, /import \{ localStorage, sessionStorage \} from "@blitzts\
 // AbortController/AbortSignal are native host globals and must stay global.
 const formData = run("form-data.ts",
   'const fd = new window.FormData(document.getElementById("f"));\nfd.append("a", "1");\n'
-  + 'const c = new AbortController();\nfetch("/", { signal: c.signal });\n');
-assert.match(formData, /import \{ FormData \} from "@blitzts\/dom";/);
+  + 'const c = new AbortController();\nfetch("/", { method: "POST", body: fd, signal: c.signal });\n');
+assert.match(formData, /import \{ FormData, fetch \} from "@blitzts\/dom";/);
 assert.doesNotMatch(formData, /window\.FormData/);
 assert.match(formData, /new FormData\(/);
 assert.match(formData, /new AbortController\(\)/);

@@ -31,6 +31,41 @@ declare global {
     throwIfAborted(): void;
   }
 
+  interface Headers {
+    append(name: string, value: string): void;
+    delete(name: string): void;
+    get(name: string): string | null;
+    has(name: string): boolean;
+    set(name: string, value: string): void;
+    forEach(callback: (value: string, key: string) => void): void;
+    entries(): IterableIterator<[string, string]>;
+    keys(): IterableIterator<string>;
+    values(): IterableIterator<string>;
+  }
+
+  var Headers: { new (init?: Headers | Record<string, string> | [string, string][]): Headers };
+
+  interface Response {
+    readonly ok: boolean;
+    readonly status: number;
+    readonly statusText: string;
+    readonly headers: Headers;
+    text(): Promise<string>;
+    json(): Promise<unknown>;
+    bytes(): Promise<Uint8Array>;
+    arrayBuffer(): Promise<ArrayBuffer>;
+    clone(): Response;
+  }
+
+  interface RequestInit {
+    method?: string;
+    headers?: Headers | Record<string, string> | [string, string][];
+    body?: string | Uint8Array | null;
+    signal?: AbortSignal | null;
+  }
+
+  declare function fetch(input: string, init?: RequestInit): Promise<Response>;
+
   interface FormData {
     append(name: string, value: unknown): void;
     delete(name: string): void;
