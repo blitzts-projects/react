@@ -66,6 +66,8 @@ jobs:
         with:
           repository: blitzts-projects/core
           path: core
+      - name: Link sibling core checkout for vendored FFI library path
+        run: ln -sfn "$GITHUB_WORKSPACE/core" "$(dirname "$GITHUB_WORKSPACE")/core"
       - name: Verify starter templates against locally linked @blitzts/dom (zero JS)
         env:
           CORE_DIR: ${{ github.workspace }}/core
