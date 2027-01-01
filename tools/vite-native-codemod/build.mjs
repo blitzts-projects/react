@@ -138,7 +138,15 @@ function withGlobalBootstrap(code, opts = {}) {
   const globalsEntry = opts.sourceRoot
     && path.join(opts.sourceRoot, "node_modules", "@blitzts", "dom", "globals.ts");
   if (!globalsEntry || !fs.existsSync(globalsEntry)) return code;
-  return insertImportsAfterDirectives(code, ['import "@blitzts/dom/globals";']);
+  const imports = ['import "@blitzts/dom/globals";'];
+  // scriptc 0.6.1 does not lower the bare `MessageChannel` global; bind the
+  // precompiled module constructor in the native entry so entry code can use
+  // `new MessageChannel()` directly (older dom releases lack this module).
+  const messageChannelEntry = path.join(opts.sourceRoot, "node_modules", "@blitzts", "dom", "message-channel.ts");
+  if (fs.existsSync(messageChannelEntry) && !/\bimport\s*\{[^}]*\bMessageChannel\b/.test(code)) {
+    imports.push('import { MessageChannel, MessagePort } from "@blitzts/dom/message-channel";');
+  }
+  return insertImportsAfterDirectives(code, imports);
 }
 
 function withInitBootstrap(code, entryOut, outDir, opts, hasCss, hasHtml) {
