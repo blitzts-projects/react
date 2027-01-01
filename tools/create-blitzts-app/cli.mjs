@@ -20,12 +20,14 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_DIR = path.join(HERE, "template");
 const TEMPLATES = new Set(["react", "vanilla"]);
 const BUNDLERS = new Set(["vite", "rsbuild"]);
+const BACKENDS = new Set(["scriptc", "boa"]);
 
 export function parseArgs(argv) {
   const opts = {
     dir: "",
     template: "react",
     bundler: "vite",
+    backend: "scriptc",
     name: "",
     codemod: "",
     port: "",
@@ -63,6 +65,7 @@ export function parseArgs(argv) {
     const value = argv[++i];
     if (key === "template") opts.template = value;
     else if (key === "bundler") opts.bundler = value;
+    else if (key === "backend") opts.backend = value;
     else if (key === "name") opts.name = value;
     else if (key === "codemod") opts.codemod = value;
     else if (key === "port") opts.port = value;
@@ -74,6 +77,9 @@ export function parseArgs(argv) {
   }
   if (!BUNDLERS.has(opts.bundler)) {
     throw new Error(`Unknown bundler '${opts.bundler}' (expected: ${[...BUNDLERS].join(", ")})`);
+  }
+  if (!BACKENDS.has(opts.backend)) {
+    throw new Error(`Unknown backend '${opts.backend}' (expected: ${[...BACKENDS].join(", ")})`);
   }
   return opts;
 }
@@ -194,6 +200,7 @@ function renderFile(content, vars, rel) {
  * @param {string} [opts.name] npm package name (defaults to directory basename).
  * @param {string} [opts.codemod] Path to vite-native-codemod/cli.mjs.
  * @param {string} [opts.port] Path to @blitzts/port/bin/port.mjs used by native:deps.
+ * @param {string} [opts.backend] Execution backend: 'scriptc' (default) or 'boa'.
  * @param {string} [opts.ffi] FFI json path used by native:build.
  * @param {boolean} [opts.force] Allow writing into a non-empty directory.
  * @param {boolean} [opts.dryRun] Print file list without writing.
@@ -211,6 +218,7 @@ export function createProject(opts) {
   const codemodCli = codemodScript.includes(" ") ? `node "${codemodScript}"` : `node ${codemodScript}`;
   const portScript = resolvePortScript(opts, targetDir);
   const portCli = portScript.includes(" ") ? `node "${portScript}"` : `node ${portScript}`;
+  const backend = opts.backend || "scriptc";
   const isReact = template === "react";
   const isRsbuild = bundler === "rsbuild";
   const entryExt = isReact ? "tsx" : "ts";
@@ -230,6 +238,11 @@ export function createProject(opts) {
     __CODEMOD_CLI__: codemodCli,
     __PORT_CLI__: portCli,
     __FFI_PATH__: opts.ffi || "node_modules/@blitzts/dom/ffi.json",
+    __BACKEND__: backend,
+    __BACKEND_OUT__: backend === "boa" ? ".boa" : ".native",
+    __BACKEND_ARGS__: backend === "boa"
+      ? ""
+      : `--ffi ${opts.ffi || "node_modules/@blitzts/dom/ffi.json"} --binary-out dist/app`,
     __JSX_RUNTIME_FLAG__: isReact ? "--jsx-runtime-import @blitzts/react" : "",
     __VITE_JSX__: isReact ? "react-jsx" : "preserve",
     __VITE_PLUGIN_IMPORT__: isReact ? 'import react from "@vitejs/plugin-react";' : "",
@@ -298,9 +311,11 @@ export function createProject(opts) {
     console.log(`\nCreated ${name} (${bundler} / ${template}) in ${targetDir}`);
     console.log(`  cd ${toPosix(path.relative(process.cwd(), targetDir) || name)}`);
     if (!opts.install) console.log("  npm install");
-    console.log(`  npm run dev          # browser ${vars.__BUNDLER__} development`);
-    console.log("  npm run native:check # zero-JS native TS generation + strict typecheck");
-    console.log("  npm run native:deps  # one-shot dependency analysis (--apply replaces node_modules JS with TS)");
+    console.log(`  npm run dev              # browser ${vars.__BUNDLER__} development`);
+    console.log("  npm run native:check     # zero-JS native TS generation + strict typecheck");
+    console.log(`  npm run native:build     # ${backend} backend (switch with --backend scriptc|boa)`);
+    console.log("  npm run native:build:scriptc / :boa  # explicit backend selection");
+    console.log("  npm run native:deps      # one-shot dependency analysis (--apply replaces node_modules JS with TS)");
   }
   return { targetDir, name, template, bundler, files };
 }
@@ -310,6 +325,7 @@ function help() {
 
 Options:
   --bundler vite|rsbuild      Browser dev bundler (default: vite)
+  --backend scriptc|boa       Execution backend (default: scriptc; 'boa' uses blitz-boa-runner)
   --template react|vanilla    Starter template (default: react)
   --name <pkg>                npm package name (default: directory basename)
   --codemod <path>            Path to vite-native-codemod/cli.mjs

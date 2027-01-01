@@ -25,11 +25,14 @@
  *   - CSS module imports become static class maps; raw CSS is collected into --css-out
  *     for `init({ html, css })` in @blitzts/dom.
  *   - --check never writes files and exits 1 on any error-severity diagnostic.
+ *   - --backend scriptc|boa selects the execution backend (default: scriptc).
+ *     `boa` bundles standard browser JS and runs it through blitz-boa-runner.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { transformSource } from "./transform.mjs";
 import { runNativeBuild } from "./build.mjs";
+import { runBoaBuild } from "./boa.mjs";
 
 function parseDefineValue(value) {
   const eq = value.indexOf("=");
@@ -127,6 +130,9 @@ function parseBuildArgs(argv) {
     ffi: "",
     binaryOut: "",
     scriptc: "",
+    backend: "scriptc",
+    runner: "",
+    cleanDeps: false,
     dryRun: false,
     skipCoverage: false,
     noDefaultAliases: false,
@@ -142,6 +148,7 @@ function parseBuildArgs(argv) {
     "no-init": "noInit",
     "no-globals": "noGlobals",
     "no-self-extract": "noSelfExtract",
+    "clean-deps": "cleanDeps",
   };
   for (let i = 2; i < argv.length; i++) {
     const raw = argv[i];
@@ -171,10 +178,15 @@ function parseBuildArgs(argv) {
     else if (key === "ffi") args.ffi = value;
     else if (key === "binary-out") args.binaryOut = value;
     else if (key === "scriptc") args.scriptc = value;
+    else if (key === "backend") args.backend = value;
+    else if (key === "runner") args.runner = value;
     else if (key === "define") {
       const [name, parsed] = parseDefineValue(value);
       args.defines[name] = parsed;
     } else throw new Error(`Unknown option: --${key}`);
+  }
+  if (args.backend !== "scriptc" && args.backend !== "boa") {
+    throw new Error(`Unknown backend '${args.backend}' (expected: scriptc, boa)`);
   }
   return args;
 }
@@ -182,7 +194,8 @@ function parseBuildArgs(argv) {
 async function main() {
   if (process.argv.includes("--build")) {
     const args = parseBuildArgs(process.argv);
-    await runNativeBuild({ ...args, selfExtract: !args.noSelfExtract });
+    if (args.backend === "boa") await runBoaBuild(args);
+    else await runNativeBuild({ ...args, selfExtract: !args.noSelfExtract });
     return;
   }
   const args = parseArgs(process.argv);
