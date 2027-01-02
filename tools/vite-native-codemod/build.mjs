@@ -357,7 +357,15 @@ export async function runNativeBuild(opts = {}) {
     fs.writeFileSync(dest, finalCode);
   }
   fs.writeFileSync(jsxDts, JSX_D_TS);
-  fs.writeFileSync(path.join(outDir, "tsconfig.json"), JSON.stringify(NATIVE_TSCONFIG, null, 2) + "\n");
+  // Scope the generated program to the actual entry. Without `files`, TypeScript
+  // and scriptc load every `.ts`/`.d.ts` under `.native` (including generated
+  // stubs and probe files), inflating the semantic snapshot and AOT analysis.
+  const nativeTsconfig = {
+    ...NATIVE_TSCONFIG,
+    files: [path.relative(outDir, entryOut).split(path.sep).join("/")],
+    include: [],
+  };
+  fs.writeFileSync(path.join(outDir, "tsconfig.json"), JSON.stringify(nativeTsconfig, null, 2) + "\n");
   if (htmlForInit !== "") {
     fs.writeFileSync(path.join(outDir, "index.html"), htmlForInit);
     fs.writeFileSync(path.join(outDir, "index.html.ts"), `export const APP_HTML = ${JSON.stringify(htmlForInit)};\n`);
